@@ -1,4 +1,4 @@
-# Sistem Pengelolaan Data Case BPJS
+# Sistem Pengelolaan Data Deswa Colaboration System
 
 Aplikasi web Express.js + EJS + MySQL untuk alur Admin Deswa dan Petugas BPJS. Ruang lingkupnya hanya input/pengiriman case dan pelengkapan informasi perawatan.
 

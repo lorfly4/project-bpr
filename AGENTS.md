@@ -1,6 +1,6 @@
 # AGENTS.md
 
-# Sistem Pengelolaan Data Case BPJS
+# Sistem Pengelolaan Data Deswa Colaboration System
 
 ## 1. Tujuan Proyek
 

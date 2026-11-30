@@ -1,7 +1,7 @@
 {
   "name": "project-bpr",
   "version": "1.0.0",
-  "description": "Sistem Pengelolaan Data Case BPJS",
+  "description": "Sistem Pengelolaan Data Deswa Colaboration System",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
