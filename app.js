@@ -17,7 +17,7 @@ const ROLES = {
 };
 const CASE_STATUSES = ['draft', 'menunggu_bpjs', 'sudah_dilengkapi'];
 const PATIENT_FIELDS = ['nama_pasien', 'no_ktp', 'tanggal_lahir', 'no_rekam_medis'];
-const COMPLETION_FIELDS = ['tanggal_perawatan', 'rumah_sakit', 'diagnosa', 'tindakan'];
+const CARE_FIELDS = ['tanggal_masuk', 'tanggal_keluar', 'rumah_sakit', 'diagnosa', 'tindakan'];
 
 if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   throw new Error('SESSION_SECRET wajib diatur dan memiliki minimal 32 karakter.');
@@ -187,10 +187,17 @@ function validatePatient(row, requireAll) {
   return errors;
 }
 
-function validateCompletion(row) {
+function validateCareEntry(row) {
   const errors = {};
-  if (row.tanggal_perawatan && !validDate(row.tanggal_perawatan)) {
-    errors.tanggal_perawatan = 'Tanggal perawatan tidak valid.';
+  for (const field of ['tanggal_masuk', 'tanggal_keluar']) {
+    if (row[field] && !validDate(row[field])) {
+      errors[field] = 'Tanggal perawatan tidak valid.';
+    }
+  }
+  if (row.tanggal_masuk && row.tanggal_keluar
+    && validDate(row.tanggal_masuk) && validDate(row.tanggal_keluar)
+    && row.tanggal_keluar < row.tanggal_masuk) {
+    errors.tanggal_keluar = 'Tanggal keluar tidak boleh sebelum tanggal masuk.';
   }
   if (row.rumah_sakit.length > 200) errors.rumah_sakit = 'Rumah sakit maksimal 200 karakter.';
   if (row.diagnosa.length > 5000) errors.diagnosa = 'Diagnosa maksimal 5.000 karakter.';
@@ -198,12 +205,33 @@ function validateCompletion(row) {
   return errors;
 }
 
-function normalizePatient(raw = {}) {
-  return Object.fromEntries(PATIENT_FIELDS.map((field) => [field, value(raw[field])]));
+function normalizeCareEntry(raw = {}) {
+  const row = raw && typeof raw === 'object' ? raw : {};
+  return Object.fromEntries(CARE_FIELDS.map((field) => [field, value(row[field])]));
 }
 
-function normalizeCompletion(raw = {}) {
-  return Object.fromEntries(COMPLETION_FIELDS.map((field) => [field, value(raw[field])]));
+function isCareEntryEmpty(entry) {
+  return CARE_FIELDS.every((field) => !entry[field]);
+}
+
+function isCareEntryComplete(entry) {
+  return CARE_FIELDS.every((field) => Boolean(entry[field]));
+}
+
+function careRowsInput(raw) {
+  const rows = raw.careEntries;
+  if (Array.isArray(rows)) return rows.map(normalizeCareEntry);
+  if (rows && typeof rows === 'object') return Object.values(rows).map(normalizeCareEntry);
+  return [];
+}
+
+function careRowsWithErrors(rows, rowErrors) {
+  return rows.map((row, index) => ({ ...row, errors: rowErrors[index] || {} }));
+}
+
+function normalizePatient(raw = {}) {
+  const row = raw && typeof raw === 'object' ? raw : {};
+  return Object.fromEntries(PATIENT_FIELDS.map((field) => [field, value(row[field])]));
 }
 
 function rowInput(req) {
@@ -445,7 +473,11 @@ app.get('/cases/:id', requireAuth, async (req, res) => {
   if (!record || !canViewCase(req.session.user, record)) {
     return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Case tidak ditemukan atau Anda tidak memiliki izin melihatnya.' });
   }
-  res.render('case-detail', { title: `Case #${record.id}`, record, errors: {} });
+  const [careEntries] = await pool.execute(
+    'SELECT * FROM care_entries WHERE case_id = ? ORDER BY id',
+    [record.id],
+  );
+  res.render('case-detail', { title: `Case #${record.id}`, record, careEntries, errors: {}, careBatchError: '' });
 });
 
 app.post('/cases/:id/completion', requireRole(ROLES.OFFICER), async (req, res) => {
@@ -456,35 +488,69 @@ app.post('/cases/:id/completion', requireRole(ROLES.OFFICER), async (req, res) =
   if (record.status !== 'menunggu_bpjs') {
     return res.status(409).render('error', { title: 'Case sudah selesai', message: 'Case ini sudah dilengkapi dan tidak dapat diubah lagi.' });
   }
-  const completion = normalizeCompletion(req.body);
-  const errors = validateCompletion(completion);
-  if (Object.keys(errors).length) {
+  const submittedRows = careRowsInput(req.body);
+  const careEntries = submittedRows.filter((entry) => !isCareEntryEmpty(entry));
+  const rowErrors = careEntries.map(validateCareEntry);
+  const hasInvalidRows = rowErrors.some((errors) => Object.keys(errors).length > 0);
+  const batchError = !careEntries.length
+    ? 'Masukkan minimal satu data perawatan.'
+    : careEntries.length > 50 ? 'Maksimal 50 data perawatan untuk satu case.' : '';
+  if (batchError || hasInvalidRows) {
+    const displayedRows = careEntries.length
+      ? careRowsWithErrors(careEntries, rowErrors)
+      : [{ ...normalizeCareEntry(), errors: {} }];
     return res.status(422).render('case-detail', {
       title: `Case #${record.id}`,
-      record: { ...record, ...completion },
-      errors,
+      record,
+      careEntries: displayedRows,
+      errors: {},
+      careBatchError: batchError,
     });
   }
-  const complete = COMPLETION_FIELDS.every((field) => completion[field]);
+  const complete = careEntries.length > 0 && careEntries.every(isCareEntryComplete);
   const status = complete ? 'sudah_dilengkapi' : 'menunggu_bpjs';
-  const [result] = await pool.execute(
-    `UPDATE cases
-     SET tanggal_perawatan = ?, rumah_sakit = ?, diagnosa = ?, tindakan = ?, status = ?, updated_by = ?
-     WHERE id = ? AND status = 'menunggu_bpjs'`,
-    [
-      completion.tanggal_perawatan || null,
-      completion.rumah_sakit || null,
-      completion.diagnosa || null,
-      completion.tindakan || null,
-      status,
-      req.session.user.id,
-      record.id,
-    ],
-  );
-  if (!result.affectedRows) return res.status(409).render('error', { title: 'Status berubah', message: 'Case sudah berubah. Muat ulang halaman.' });
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [lockedCases] = await connection.execute(
+      'SELECT status FROM cases WHERE id = ? FOR UPDATE',
+      [record.id],
+    );
+    if (!lockedCases.length || lockedCases[0].status !== 'menunggu_bpjs') {
+      await connection.rollback();
+      return res.status(409).render('error', { title: 'Status berubah', message: 'Case sudah berubah. Muat ulang halaman.' });
+    }
+    await connection.execute('DELETE FROM care_entries WHERE case_id = ?', [record.id]);
+    for (const entry of careEntries) {
+      await connection.execute(
+        `INSERT INTO care_entries
+         (case_id, tanggal_masuk, tanggal_keluar, rumah_sakit, diagnosa, tindakan, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          record.id,
+          entry.tanggal_masuk || null,
+          entry.tanggal_keluar || null,
+          entry.rumah_sakit || null,
+          entry.diagnosa || null,
+          entry.tindakan || null,
+          req.session.user.id,
+        ],
+      );
+    }
+    await connection.execute(
+      'UPDATE cases SET status = ?, updated_by = ? WHERE id = ?',
+      [status, req.session.user.id, record.id],
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   flash(req, 'success', complete
-    ? 'Informasi berhasil disimpan dan case telah dilengkapi.'
-    : 'Informasi sementara berhasil disimpan. Lengkapi semua field untuk menyelesaikan case.');
+    ? `${careEntries.length} data perawatan berhasil disimpan dan case telah dilengkapi.`
+    : `${careEntries.length} data perawatan berhasil disimpan. Lengkapi seluruh data untuk menyelesaikan case.`);
   res.redirect(`/cases/${record.id}`);
 });
 
@@ -513,4 +579,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, validatePatient, validateCompletion, validDate };
+module.exports = {
+  app,
+  validatePatient,
+  validateCareEntry,
+  isCareEntryEmpty,
+  isCareEntryComplete,
+  validDate,
+};

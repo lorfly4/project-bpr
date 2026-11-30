@@ -9,19 +9,102 @@
     <% } %>
   </section>
   <section class="panel detail-panel">
-    <div class="panel-header"><div><h2>Informasi Perawatan</h2><p class="muted"><%= user.role === 'petugas_bpjs' ? 'Lengkapi informasi berikut untuk menyelesaikan case.' : 'Informasi yang dilengkapi oleh Petugas BPJS.' %></p></div><span class="section-number">02</span></div>
+    <div class="panel-header"><div><h2>Data Perawatan</h2><p class="muted"><%= user.role === 'petugas_bpjs' && record.status === 'menunggu_bpjs' ? 'Tambahkan satu atau beberapa data perawatan untuk pasien ini.' : 'Riwayat perawatan yang diinput Petugas BPJS.' %></p></div><span class="section-number">02</span></div>
     <% if (user.role === 'petugas_bpjs' && record.status === 'menunggu_bpjs') { %>
-      <form action="/cases/<%= record.id %>/completion" method="post" class="form-stack completion-form">
+      <% const editableEntries = careEntries.length ? careEntries : [{ tanggal_masuk: '', tanggal_keluar: '', rumah_sakit: '', diagnosa: '', tindakan: '', errors: {} }]; %>
+      <% if (careBatchError) { %><div class="alert alert-error care-alert"><%= careBatchError %></div><% } %>
+      <form action="/cases/<%= record.id %>/completion" method="post" class="care-form" id="care-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="form-field"><label for="tanggal_perawatan">Tanggal Perawatan</label><input id="tanggal_perawatan" name="tanggal_perawatan" type="date" value="<%= record.tanggal_perawatan || '' %>"><% if (errors.tanggal_perawatan) { %><small class="field-error"><%= errors.tanggal_perawatan %></small><% } %></div>
-        <div class="form-field"><label for="rumah_sakit">Rumah Sakit</label><input id="rumah_sakit" name="rumah_sakit" value="<%= record.rumah_sakit || '' %>" maxlength="200" placeholder="Nama rumah sakit"><% if (errors.rumah_sakit) { %><small class="field-error"><%= errors.rumah_sakit %></small><% } %></div>
-        <div class="form-field"><label for="diagnosa">Diagnosa</label><textarea id="diagnosa" name="diagnosa" rows="3" maxlength="5000" placeholder="Masukkan diagnosa"><%= record.diagnosa || '' %></textarea><% if (errors.diagnosa) { %><small class="field-error"><%= errors.diagnosa %></small><% } %></div>
-        <div class="form-field"><label for="tindakan">Tindakan</label><textarea id="tindakan" name="tindakan" rows="3" maxlength="5000" placeholder="Masukkan tindakan"><%= record.tindakan || '' %></textarea><% if (errors.tindakan) { %><small class="field-error"><%= errors.tindakan %></small><% } %></div>
-        <div class="inline-note"><span>i</span> Status akan berubah menjadi <strong>Sudah Dilengkapi</strong> setelah seluruh field terisi.</div>
-        <button class="button button-primary" type="submit">Simpan Informasi</button>
+        <div class="care-entry-list" id="care-entries">
+          <% editableEntries.forEach((entry, index) => { %>
+            <article class="care-entry">
+              <div class="care-entry-heading"><strong>Data Perawatan <span class="care-number"><%= index + 1 %></span></strong><button class="remove-care-entry" type="button" aria-label="Hapus data perawatan <%= index + 1 %>" <%= editableEntries.length === 1 ? 'disabled' : '' %>>Hapus</button></div>
+              <div class="care-fields">
+                <div class="form-field"><label for="care-<%= index %>-tanggal_masuk">Tanggal Masuk Perawatan</label><input id="care-<%= index %>-tanggal_masuk" name="careEntries[<%= index %>][tanggal_masuk]" type="date" value="<%= entry.tanggal_masuk || '' %>"><% if (entry.errors && entry.errors.tanggal_masuk) { %><small class="field-error"><%= entry.errors.tanggal_masuk %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-tanggal_keluar">Tanggal Keluar Perawatan</label><input id="care-<%= index %>-tanggal_keluar" name="careEntries[<%= index %>][tanggal_keluar]" type="date" value="<%= entry.tanggal_keluar || '' %>"><% if (entry.errors && entry.errors.tanggal_keluar) { %><small class="field-error"><%= entry.errors.tanggal_keluar %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-rumah_sakit">Rumah Sakit</label><input id="care-<%= index %>-rumah_sakit" name="careEntries[<%= index %>][rumah_sakit]" value="<%= entry.rumah_sakit || '' %>" maxlength="200" placeholder="Nama rumah sakit"><% if (entry.errors && entry.errors.rumah_sakit) { %><small class="field-error"><%= entry.errors.rumah_sakit %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-diagnosa">Diagnosa</label><textarea id="care-<%= index %>-diagnosa" name="careEntries[<%= index %>][diagnosa]" rows="2" maxlength="5000" placeholder="Masukkan diagnosa"><%= entry.diagnosa || '' %></textarea><% if (entry.errors && entry.errors.diagnosa) { %><small class="field-error"><%= entry.errors.diagnosa %></small><% } %></div>
+                <div class="form-field care-field-wide"><label for="care-<%= index %>-tindakan">Tindakan</label><textarea id="care-<%= index %>-tindakan" name="careEntries[<%= index %>][tindakan]" rows="2" maxlength="5000" placeholder="Masukkan tindakan"><%= entry.tindakan || '' %></textarea><% if (entry.errors && entry.errors.tindakan) { %><small class="field-error"><%= entry.errors.tindakan %></small><% } %></div>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+        <div class="care-form-controls"><button class="button button-light button-small" id="add-care-entry" type="button">＋ Tambah Data Perawatan</button><span class="muted"><span id="care-count"><%= editableEntries.length %></span> entri</span></div>
+        <div class="inline-note"><span>i</span> Isi tanggal masuk dan keluar, rumah sakit, diagnosa, serta tindakan pada setiap entri untuk menyelesaikan case.</div>
+        <button class="button button-primary" type="submit">Simpan Data Perawatan</button>
       </form>
+      <script>
+      (() => {
+        const container = document.getElementById('care-entries');
+        const count = document.getElementById('care-count');
+        const fields = [
+          ['tanggal_masuk', 'Tanggal Masuk Perawatan', 'date'],
+          ['tanggal_keluar', 'Tanggal Keluar Perawatan', 'date'],
+          ['rumah_sakit', 'Rumah Sakit', 'text'],
+          ['diagnosa', 'Diagnosa', 'textarea'],
+          ['tindakan', 'Tindakan', 'textarea']
+        ];
+        function renumber() {
+          const entries = [...container.querySelectorAll('.care-entry')];
+          count.textContent = entries.length;
+          entries.forEach((entry, index) => {
+            entry.querySelector('.care-number').textContent = index + 1;
+            entry.querySelectorAll('[name]').forEach((input) => {
+              const field = input.name.match(/\[([^\]]+)\]$/)[1];
+              input.name = `careEntries[${index}][${field}]`;
+              input.id = `care-${index}-${field}`;
+            });
+            entry.querySelectorAll('label[for]').forEach((label) => {
+              const field = label.htmlFor.match(/-([^-]+)$/)[1];
+              label.htmlFor = `care-${index}-${field}`;
+            });
+            const remove = entry.querySelector('.remove-care-entry');
+            remove.setAttribute('aria-label', `Hapus data perawatan ${index + 1}`);
+            remove.disabled = entries.length === 1;
+          });
+        }
+        document.getElementById('add-care-entry').addEventListener('click', () => {
+          const index = container.querySelectorAll('.care-entry').length;
+          const entry = document.createElement('article');
+          entry.className = 'care-entry';
+          const makeField = (field, label, type) => {
+            const id = `care-${index}-${field}`;
+            const control = type === 'textarea'
+              ? `<textarea id="${id}" name="careEntries[${index}][${field}]" rows="2" maxlength="5000" placeholder="Masukkan ${label.toLowerCase()}"></textarea>`
+              : `<input id="${id}" name="careEntries[${index}][${field}]" type="${type}" ${field === 'rumah_sakit' ? 'maxlength="200" placeholder="Nama rumah sakit"' : ''}>`;
+            return `<div class="form-field${field === 'tindakan' ? ' care-field-wide' : ''}"><label for="${id}">${label}</label>${control}</div>`;
+          };
+          entry.innerHTML = `<div class="care-entry-heading"><strong>Data Perawatan <span class="care-number">${index + 1}</span></strong><button class="remove-care-entry" type="button" aria-label="Hapus data perawatan ${index + 1}">Hapus</button></div><div class="care-fields">${fields.map(([field, label, type]) => makeField(field, label, type)).join('')}</div>`;
+          container.appendChild(entry);
+          renumber();
+          entry.querySelector('input').focus();
+        });
+        container.addEventListener('click', (event) => {
+          const button = event.target.closest('.remove-care-entry');
+          if (button && container.querySelectorAll('.care-entry').length > 1) {
+            button.closest('.care-entry').remove();
+            renumber();
+          }
+        });
+      })();
+      </script>
+    <% } else if (careEntries.length) { %>
+      <div class="care-read-list">
+        <% careEntries.forEach((entry, index) => { %>
+          <article class="care-read-entry">
+            <h3>Data Perawatan <span><%= index + 1 %></span></h3>
+            <div class="info-grid info-grid-single">
+              <div class="info-item"><small>Tanggal Masuk Perawatan</small><strong><%= entry.tanggal_masuk || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Tanggal Keluar Perawatan</small><strong><%= entry.tanggal_keluar || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Rumah Sakit</small><strong><%= entry.rumah_sakit || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Diagnosa</small><strong class="pre-line"><%= entry.diagnosa || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Tindakan</small><strong class="pre-line"><%= entry.tindakan || 'Belum dilengkapi' %></strong></div>
+            </div>
+          </article>
+        <% }) %>
+      </div>
     <% } else { %>
-      <div class="info-grid info-grid-single"><div class="info-item"><small>Tanggal Perawatan</small><strong><%= record.tanggal_perawatan || 'Belum dilengkapi' %></strong></div><div class="info-item"><small>Rumah Sakit</small><strong><%= record.rumah_sakit || 'Belum dilengkapi' %></strong></div><div class="info-item"><small>Diagnosa</small><strong class="pre-line"><%= record.diagnosa || 'Belum dilengkapi' %></strong></div><div class="info-item"><small>Tindakan</small><strong class="pre-line"><%= record.tindakan || 'Belum dilengkapi' %></strong></div></div>
+      <p class="empty-care">Belum ada data perawatan untuk case ini.</p>
     <% } %>
   </section>
 </div>

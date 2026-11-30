@@ -22,10 +22,6 @@ CREATE TABLE IF NOT EXISTS cases (
   no_ktp CHAR(16) NULL,
   tanggal_lahir DATE NULL,
   no_rekam_medis VARCHAR(100) NULL,
-  tanggal_perawatan DATE NULL,
-  rumah_sakit VARCHAR(200) NULL,
-  diagnosa TEXT NULL,
-  tindakan TEXT NULL,
   status ENUM('draft', 'menunggu_bpjs', 'sudah_dilengkapi') NOT NULL DEFAULT 'draft',
   created_by BIGINT UNSIGNED NOT NULL,
   updated_by BIGINT UNSIGNED NULL,
@@ -38,6 +34,23 @@ CREATE TABLE IF NOT EXISTS cases (
   KEY idx_cases_no_rekam_medis (no_rekam_medis),
   CONSTRAINT fk_cases_created_by FOREIGN KEY (created_by) REFERENCES users (id),
   CONSTRAINT fk_cases_updated_by FOREIGN KEY (updated_by) REFERENCES users (id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS care_entries (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  case_id BIGINT UNSIGNED NOT NULL,
+  tanggal_masuk DATE NULL,
+  tanggal_keluar DATE NULL,
+  rumah_sakit VARCHAR(200) NULL,
+  diagnosa TEXT NULL,
+  tindakan TEXT NULL,
+  created_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_care_entries_case_id (case_id),
+  CONSTRAINT fk_care_entries_case FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE,
+  CONSTRAINT fk_care_entries_created_by FOREIGN KEY (created_by) REFERENCES users (id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS sessions (

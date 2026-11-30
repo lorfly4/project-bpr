@@ -97,3 +97,25 @@ tbody tr:hover{background:#fcfdff}
 @media(max-width:1100px){.sidebar{width:220px}.main-area{margin-left:220px}.page-content{padding:29px 25px}.topbar{padding:0 25px}.summary-grid{gap:10px}.summary-card{padding:14px 12px}.search-box input{width:150px}.detail-layout{grid-template-columns:1fr}}
 @media(max-width:760px){.sidebar{display:none}.main-area{margin:0}.topbar{height:60px;padding:0 16px;justify-content:space-between}.mobile-brand{display:flex;align-items:center;gap:8px;font:800 14px Manrope;color:#192743}.mobile-brand .brand-mark{width:27px;height:27px;border-radius:8px;font-size:13px}.topbar-date,.topbar-name{display:none}.topbar-right{gap:8px}.topbar form{margin-left:0}.page-content{padding:25px 15px 40px}.page-heading h1{font-size:23px}.heading-between{align-items:flex-start}.heading-between>.button{font-size:10px;padding:10px}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.summary-card{padding:13px 10px;grid-template-columns:31px 1fr;column-gap:8px}.summary-icon{width:30px;height:30px}.summary-card strong{font-size:21px}.panel-header{padding:15px;align-items:flex-start;flex-direction:column}.filter-form{width:100%;flex-wrap:wrap}.search-box{flex:1;min-width:160px}.search-box input{width:100%;min-width:0}.filter-form select{flex:1}.table-wrap table:not(.input-table){min-width:700px}.panel:has(.table-wrap) .panel-header{align-items:stretch}.form-panel-heading{flex-direction:row;align-items:center}.form-footer{align-items:flex-start;flex-direction:column;padding:14px}.form-actions{width:100%;flex-wrap:wrap}.form-actions .button{flex:1;font-size:10px;padding:10px 8px}.form-grid{grid-template-columns:1fr}.edit-form{padding:17px}.detail-title{align-items:flex-start;flex-direction:column;gap:8px}.detail-layout{gap:12px}.record-actions .button{font-size:10px;padding:9px}.login-page{grid-template-columns:1fr;min-height:100vh}.login-aside{min-height:235px;padding:22px 24px}.login-message{margin:38px 0 20px}.login-message h1{font-size:27px;max-width:430px;margin:8px 0}.login-message p{display:none}.login-flow{margin-top:15px;font-size:10px}.login-copyright{display:none}.login-panel{padding:37px 24px 55px;align-items:start}.login-form-wrap h2{font-size:23px}}
 @media(max-width:400px){.heading-between{flex-direction:column}.heading-between>.button{align-self:flex-start}.summary-grid{gap:7px}.summary-card small{font-size:9px}.form-actions .button{white-space:normal}.topbar-right .avatar{width:27px;height:27px}}
+.care-form{padding:0 20px 20px;display:flex;flex-direction:column;gap:14px}
+.care-entry-list,.care-read-list{display:flex;flex-direction:column;gap:12px}
+.care-entry,.care-read-entry{border:1px solid #e8ecf3;border-radius:8px;padding:14px}
+.care-entry-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;color:#35435c;font-size:11px}
+.care-number,.care-read-entry h3 span{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;margin-left:4px;background:#edf3ff;color:#3568e8;border-radius:50%;font-size:10px}
+.remove-care-entry{border:0;background:transparent;color:#9aa4b4;font-size:10px;padding:5px}
+.remove-care-entry:hover:not(:disabled){color:#c94c4c}
+.remove-care-entry:disabled{opacity:.35;cursor:not-allowed}
+.care-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.care-field-wide{grid-column:1/-1}
+.care-form .form-field{gap:6px}
+.care-form .form-field label{font-size:10px}
+.care-form .form-field input,.care-form .form-field textarea{font-size:11px;padding:9px}
+.care-form>.button{align-self:flex-start}
+.care-form-controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.care-form-controls>.muted{font-size:10px}
+.care-alert{margin:0 20px 14px}
+.care-read-list{padding:0 20px 20px}
+.care-read-entry h3{margin:0 0 14px;font:700 11px Manrope,sans-serif;color:#35435c}
+.care-read-entry .info-grid{padding:0}
+.empty-care{margin:0 20px 20px;padding:16px;border-radius:7px;background:#f8f9fc;color:#8994a7;text-align:center;font-size:11px}
+@media(max-width:760px){.care-form{padding:0 14px 16px}.care-fields{grid-template-columns:1fr}.care-field-wide{grid-column:auto}.care-read-list{padding:0 14px 16px}.care-alert{margin:0 14px 12px}}

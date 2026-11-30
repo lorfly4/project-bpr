@@ -2,7 +2,13 @@ process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret-with-mor
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validatePatient, validateCompletion, validDate } = require('../app');
+const {
+  validatePatient,
+  validateCareEntry,
+  isCareEntryEmpty,
+  isCareEntryComplete,
+  validDate,
+} = require('../app');
 
 test('tanggal hanya valid dalam format kalender ISO', () => {
   assert.equal(validDate('2000-02-29'), true);
@@ -41,13 +47,34 @@ test('draft boleh belum lengkap tetapi menolak nilai KTP atau tanggal yang tidak
   }, false).no_ktp);
 });
 
-test('field pelengkapan menolak tanggal rusak dan batas panjang yang terlampaui', () => {
-  const errors = validateCompletion({
-    tanggal_perawatan: '2025-13-01',
+test('data perawatan menolak tanggal rusak, tanggal keluar sebelum masuk, dan nilai terlalu panjang', () => {
+  const errors = validateCareEntry({
+    tanggal_masuk: '2025-01-10',
+    tanggal_keluar: '2025-01-09',
     rumah_sakit: 'A'.repeat(201),
     diagnosa: '',
     tindakan: '',
   });
-  assert.ok(errors.tanggal_perawatan);
+  assert.ok(errors.tanggal_keluar);
   assert.ok(errors.rumah_sakit);
+  assert.ok(validateCareEntry({
+    tanggal_masuk: '2025-13-01',
+    tanggal_keluar: '',
+    rumah_sakit: '',
+    diagnosa: '',
+    tindakan: '',
+  }).tanggal_masuk);
+});
+
+test('case selesai hanya jika setiap data perawatan lengkap', () => {
+  const entry = {
+    tanggal_masuk: '2025-01-01',
+    tanggal_keluar: '2025-01-02',
+    rumah_sakit: 'RS Sehat',
+    diagnosa: 'Diagnosa',
+    tindakan: 'Tindakan',
+  };
+  assert.equal(isCareEntryEmpty({ tanggal_masuk: '', tanggal_keluar: '', rumah_sakit: '', diagnosa: '', tindakan: '' }), true);
+  assert.equal(isCareEntryComplete(entry), true);
+  assert.equal(isCareEntryComplete({ ...entry, tindakan: '' }), false);
 });
