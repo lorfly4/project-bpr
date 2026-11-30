@@ -1,0 +1,9 @@
+<%- include('partials/header') %>
+<div class="page-heading"><a class="back-link" href="/cases/<%= record.id %>">← Kembali ke detail</a><span class="eyebrow">DRAFT CASE-<%= String(record.id).padStart(5, '0') %></span><h1>Edit Data Pasien</h1><p class="muted">Data awal hanya dapat diubah saat status masih draft.</p></div>
+<form action="/cases/<%= record.id %>/edit" method="post" class="panel edit-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% const fields = [['nama_pasien', 'Nama Pasien', 'text'], ['no_ktp', 'No. KTP', 'text'], ['tanggal_lahir', 'Tanggal Lahir', 'date'], ['no_rekam_medis', 'No. Rekam Medis', 'text']]; %>
+  <div class="form-grid"><% fields.forEach(([field, label, type]) => { %><div class="form-field"><label for="<%= field %>"><%= label %></label><input id="<%= field %>" name="<%= field %>" type="<%= type %>" value="<%= record[field] || '' %>" <%= field === 'no_ktp' ? 'inputmode=numeric maxlength=16' : '' %>><% if (errors[field]) { %><small class="field-error"><%= errors[field] %></small><% } %></div><% }) %></div>
+  <div class="form-footer"><a class="button button-light" href="/cases/<%= record.id %>">Batal</a><button class="button button-primary" type="submit">Simpan Perubahan</button></div>
+</form>
+<%- include('partials/footer') %>

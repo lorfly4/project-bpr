@@ -1,0 +1,49 @@
+CREATE DATABASE IF NOT EXISTS project_bpr
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE project_bpr;
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(150) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  role ENUM('admin_deswa', 'petugas_bpjs') NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS cases (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  nama_pasien VARCHAR(150) NULL,
+  no_ktp CHAR(16) NULL,
+  tanggal_lahir DATE NULL,
+  no_rekam_medis VARCHAR(100) NULL,
+  tanggal_perawatan DATE NULL,
+  rumah_sakit VARCHAR(200) NULL,
+  diagnosa TEXT NULL,
+  tindakan TEXT NULL,
+  status ENUM('draft', 'menunggu_bpjs', 'sudah_dilengkapi') NOT NULL DEFAULT 'draft',
+  created_by BIGINT UNSIGNED NOT NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_cases_status_created (status, created_at),
+  KEY idx_cases_nama_pasien (nama_pasien),
+  KEY idx_cases_no_ktp (no_ktp),
+  KEY idx_cases_no_rekam_medis (no_rekam_medis),
+  CONSTRAINT fk_cases_created_by FOREIGN KEY (created_by) REFERENCES users (id),
+  CONSTRAINT fk_cases_updated_by FOREIGN KEY (updated_by) REFERENCES users (id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  session_id VARCHAR(128) NOT NULL,
+  expires_at BIGINT UNSIGNED NOT NULL,
+  data MEDIUMTEXT NOT NULL,
+  PRIMARY KEY (session_id),
+  KEY idx_sessions_expires_at (expires_at)
+) ENGINE=InnoDB;

@@ -1,0 +1,72 @@
+<%- include('partials/header') %>
+<div class="page-heading"><a class="back-link" href="/dashboard">← Kembali ke dashboard</a><span class="eyebrow">INPUT DATA</span><h1>Tambah Data Pasien</h1><p class="muted">Tambahkan satu atau beberapa pasien. Setiap baris akan disimpan sebagai case tersendiri.</p></div>
+<% if (batchError) { %><div class="alert alert-error"><%= batchError %></div><% } %>
+<form action="/cases" method="post" id="patient-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="panel">
+    <div class="panel-header form-panel-heading"><div><h2>Data Pasien</h2><p class="muted">Field bertanda <b>*</b> wajib untuk pengiriman. Draft boleh disimpan sebagian.</p></div><button class="button button-light button-small" id="add-row" type="button">＋ Tambah Baris</button></div>
+    <div class="table-wrap input-table-wrap">
+      <table class="input-table"><thead><tr><th>No.</th><th>Nama Pasien *</th><th>No. KTP *</th><th>Tanggal Lahir *</th><th>No. Rekam Medis *</th><th></th></tr></thead>
+        <tbody id="patient-rows">
+        <% rows.forEach((row, index) => { %>
+          <tr class="patient-row">
+            <td class="row-number"><%= index + 1 %></td>
+            <% for (const field of ['nama_pasien', 'no_ktp', 'tanggal_lahir', 'no_rekam_medis']) { const labels = { nama_pasien: 'Nama Pasien', no_ktp: 'No. KTP', tanggal_lahir: 'Tanggal Lahir', no_rekam_medis: 'No. Rekam Medis' }; %>
+              <td><input name="rows[<%= index %>][<%= field %>]" type="<%= field === 'tanggal_lahir' ? 'date' : 'text' %>" value="<%= row[field] || '' %>" placeholder="<%= labels[field] %>" <%= field === 'no_ktp' ? 'inputmode=numeric maxlength=16' : '' %> aria-label="<%= labels[field] %> baris <%= index + 1 %>"><% if (row.errors && row.errors[field]) { %><small class="field-error"><%= row.errors[field] %></small><% } %></td>
+            <% } %>
+            <td><button class="remove-row" type="button" aria-label="Hapus baris <%= index + 1 %>" <%= rows.length === 1 ? 'disabled' : '' %>>×</button></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="form-footer"><span class="muted"><span id="row-count"><%= rows.length %></span> baris pasien</span><div class="form-actions"><a class="button button-light" href="/dashboard">Batal</a><button class="button button-light" name="intent" value="draft" type="submit">Simpan Draft</button><button class="button button-primary" name="intent" value="send" type="submit">Kirim ke Petugas BPJS <span>→</span></button></div></div>
+  </div>
+</form>
+<script>
+(() => {
+  const tbody = document.getElementById('patient-rows');
+  const count = document.getElementById('row-count');
+  const fields = [['nama_pasien', 'Nama Pasien', 'text'], ['no_ktp', 'No. KTP', 'text'], ['tanggal_lahir', 'Tanggal Lahir', 'date'], ['no_rekam_medis', 'No. Rekam Medis', 'text']];
+  document.getElementById('patient-form').addEventListener('click', (event) => {
+    const submitter = event.target.closest('button[type="submit"]');
+    if (!submitter) return;
+    const sending = submitter.value === 'send';
+    tbody.querySelectorAll('input').forEach((input) => {
+      input.required = sending;
+      if (input.name.endsWith('[no_ktp]')) {
+        if (sending) input.pattern = '\\d{16}';
+        else input.removeAttribute('pattern');
+      }
+    });
+  });
+  function updateRows() {
+    const rows = [...tbody.querySelectorAll('.patient-row')];
+    count.textContent = rows.length;
+    rows.forEach((row, index) => {
+      row.querySelector('.row-number').textContent = index + 1;
+      row.querySelectorAll('input').forEach((input, fieldIndex) => {
+        input.name = `rows[${index}][${fields[fieldIndex][0]}]`;
+        input.setAttribute('aria-label', `${fields[fieldIndex][1]} baris ${index + 1}`);
+      });
+      row.querySelector('.remove-row').disabled = rows.length === 1;
+    });
+  }
+  document.getElementById('add-row').addEventListener('click', () => {
+    const index = tbody.querySelectorAll('.patient-row').length;
+    const row = document.createElement('tr');
+    row.className = 'patient-row';
+    row.innerHTML = `<td class="row-number">${index + 1}</td>${fields.map(([name, label, type]) => `<td><input name="rows[${index}][${name}]" type="${type}" placeholder="${label}" aria-label="${label} baris ${index + 1}" ${name === 'no_ktp' ? 'inputmode="numeric" maxlength="16"' : ''}></td>`).join('')}<td><button class="remove-row" type="button" aria-label="Hapus baris ${index + 1}">×</button></td>`;
+    tbody.appendChild(row);
+    updateRows();
+    row.querySelector('input').focus();
+  });
+  tbody.addEventListener('click', (event) => {
+    if (event.target.matches('.remove-row') && tbody.querySelectorAll('.patient-row').length > 1) {
+      event.target.closest('.patient-row').remove();
+      updateRows();
+    }
+  });
+})();
+</script>
+<%- include('partials/footer') %>

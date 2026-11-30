@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+<div class="page-heading"><a class="back-link" href="/dashboard">← Kembali ke dashboard</a><div class="detail-title"><div><span class="eyebrow">DETAIL CASE-<%= String(record.id).padStart(5, '0') %></span><h1><%= record.nama_pasien || 'Data pasien belum lengkap' %></h1><p class="muted">Dibuat <%= new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(record.created_at)) %></p></div><span class="badge badge-<%= record.status %>"><i></i><%= statusLabel(record.status) %></span></div></div>
+<div class="detail-layout">
+  <section class="panel detail-panel">
+    <div class="panel-header"><div><h2>Informasi Pasien</h2><p class="muted">Data awal dari Admin Deswa</p></div><span class="section-number">01</span></div>
+    <div class="info-grid"><div class="info-item"><small>Nama Pasien</small><strong><%= record.nama_pasien || 'Belum diisi' %></strong></div><div class="info-item"><small>No. KTP</small><strong><%= record.no_ktp || 'Belum diisi' %></strong></div><div class="info-item"><small>Tanggal Lahir</small><strong><%= record.tanggal_lahir || 'Belum diisi' %></strong></div><div class="info-item"><small>No. Rekam Medis</small><strong><%= record.no_rekam_medis || 'Belum diisi' %></strong></div></div>
+    <% if (user.role === 'admin_deswa' && record.status === 'draft') { %>
+      <div class="record-actions"><a class="button button-light" href="/cases/<%= record.id %>/edit">Edit Draft</a><form action="/cases/<%= record.id %>/send" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-primary" type="submit">Kirim ke Petugas BPJS →</button></form><form action="/cases/<%= record.id %>/delete" method="post" onsubmit="return confirm('Hapus draft ini?')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-danger-light" type="submit">Hapus Draft</button></form></div>
+    <% } %>
+  </section>
+  <section class="panel detail-panel">
+    <div class="panel-header"><div><h2>Informasi Perawatan</h2><p class="muted"><%= user.role === 'petugas_bpjs' ? 'Lengkapi informasi berikut untuk menyelesaikan case.' : 'Informasi yang dilengkapi oleh Petugas BPJS.' %></p></div><span class="section-number">02</span></div>
+    <% if (user.role === 'petugas_bpjs' && record.status === 'menunggu_bpjs') { %>
+      <form action="/cases/<%= record.id %>/completion" method="post" class="form-stack completion-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-field"><label for="tanggal_perawatan">Tanggal Perawatan</label><input id="tanggal_perawatan" name="tanggal_perawatan" type="date" value="<%= record.tanggal_perawatan || '' %>"><% if (errors.tanggal_perawatan) { %><small class="field-error"><%= errors.tanggal_perawatan %></small><% } %></div>
+        <div class="form-field"><label for="rumah_sakit">Rumah Sakit</label><input id="rumah_sakit" name="rumah_sakit" value="<%= record.rumah_sakit || '' %>" maxlength="200" placeholder="Nama rumah sakit"><% if (errors.rumah_sakit) { %><small class="field-error"><%= errors.rumah_sakit %></small><% } %></div>
+        <div class="form-field"><label for="diagnosa">Diagnosa</label><textarea id="diagnosa" name="diagnosa" rows="3" maxlength="5000" placeholder="Masukkan diagnosa"><%= record.diagnosa || '' %></textarea><% if (errors.diagnosa) { %><small class="field-error"><%= errors.diagnosa %></small><% } %></div>
+        <div class="form-field"><label for="tindakan">Tindakan</label><textarea id="tindakan" name="tindakan" rows="3" maxlength="5000" placeholder="Masukkan tindakan"><%= record.tindakan || '' %></textarea><% if (errors.tindakan) { %><small class="field-error"><%= errors.tindakan %></small><% } %></div>
+        <div class="inline-note"><span>i</span> Status akan berubah menjadi <strong>Sudah Dilengkapi</strong> setelah seluruh field terisi.</div>
+        <button class="button button-primary" type="submit">Simpan Informasi</button>
+      </form>
+    <% } else { %>
+      <div class="info-grid info-grid-single"><div class="info-item"><small>Tanggal Perawatan</small><strong><%= record.tanggal_perawatan || 'Belum dilengkapi' %></strong></div><div class="info-item"><small>Rumah Sakit</small><strong><%= record.rumah_sakit || 'Belum dilengkapi' %></strong></div><div class="info-item"><small>Diagnosa</small><strong class="pre-line"><%= record.diagnosa || 'Belum dilengkapi' %></strong></div><div class="info-item"><small>Tindakan</small><strong class="pre-line"><%= record.tindakan || 'Belum dilengkapi' %></strong></div></div>
+    <% } %>
+  </section>
+</div>
+<%- include('partials/footer') %>
