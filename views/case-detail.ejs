@@ -11,7 +11,7 @@
   <section class="panel detail-panel">
     <div class="panel-header"><div><h2>Data Perawatan</h2><p class="muted"><%= user.role === 'petugas_bpjs' && record.status === 'menunggu_bpjs' ? 'Tambahkan satu atau beberapa data perawatan untuk pasien ini.' : 'Riwayat perawatan yang diinput Petugas BPJS.' %></p></div><span class="section-number">02</span></div>
     <% if (user.role === 'petugas_bpjs' && record.status === 'menunggu_bpjs') { %>
-      <% const editableEntries = careEntries.length ? careEntries : [{ tanggal_masuk: '', tanggal_keluar: '', rumah_sakit: '', diagnosa: '', tindakan: '', errors: {} }]; %>
+      <% const editableEntries = careEntries.length ? careEntries : [{ tanggal_masuk: '', tanggal_keluar: '', rumah_sakit: '', diagnosa: '', tindakan: '', no_bpjs: '', keterangan_bpjs: '', faskes_kelas_1: '', faskes_kelas_2: '', alamat_faskes: '', jenis_kepesertaan: '', errors: {} }]; %>
       <% if (careBatchError) { %><div class="alert alert-error care-alert"><%= careBatchError %></div><% } %>
       <form action="/cases/<%= record.id %>/completion" method="post" class="care-form" id="care-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -24,7 +24,13 @@
                 <div class="form-field"><label for="care-<%= index %>-tanggal_keluar">Tanggal Keluar Perawatan</label><input id="care-<%= index %>-tanggal_keluar" name="careEntries[<%= index %>][tanggal_keluar]" type="date" value="<%= entry.tanggal_keluar || '' %>"><% if (entry.errors && entry.errors.tanggal_keluar) { %><small class="field-error"><%= entry.errors.tanggal_keluar %></small><% } %></div>
                 <div class="form-field"><label for="care-<%= index %>-rumah_sakit">Rumah Sakit</label><input id="care-<%= index %>-rumah_sakit" name="careEntries[<%= index %>][rumah_sakit]" value="<%= entry.rumah_sakit || '' %>" maxlength="200" placeholder="Nama rumah sakit"><% if (entry.errors && entry.errors.rumah_sakit) { %><small class="field-error"><%= entry.errors.rumah_sakit %></small><% } %></div>
                 <div class="form-field"><label for="care-<%= index %>-diagnosa">Diagnosa</label><textarea id="care-<%= index %>-diagnosa" name="careEntries[<%= index %>][diagnosa]" rows="2" maxlength="5000" placeholder="Masukkan diagnosa"><%= entry.diagnosa || '' %></textarea><% if (entry.errors && entry.errors.diagnosa) { %><small class="field-error"><%= entry.errors.diagnosa %></small><% } %></div>
-                <div class="form-field care-field-wide"><label for="care-<%= index %>-tindakan">Tindakan</label><textarea id="care-<%= index %>-tindakan" name="careEntries[<%= index %>][tindakan]" rows="2" maxlength="5000" placeholder="Masukkan tindakan"><%= entry.tindakan || '' %></textarea><% if (entry.errors && entry.errors.tindakan) { %><small class="field-error"><%= entry.errors.tindakan %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-tindakan">Tindakan</label><textarea id="care-<%= index %>-tindakan" name="careEntries[<%= index %>][tindakan]" rows="2" maxlength="5000" placeholder="Masukkan tindakan"><%= entry.tindakan || '' %></textarea><% if (entry.errors && entry.errors.tindakan) { %><small class="field-error"><%= entry.errors.tindakan %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-no_bpjs">No. BPJS</label><input id="care-<%= index %>-no_bpjs" name="careEntries[<%= index %>][no_bpjs]" value="<%= entry.no_bpjs || '' %>" maxlength="30" inputmode="numeric" placeholder="Nomor BPJS"><% if (entry.errors && entry.errors.no_bpjs) { %><small class="field-error"><%= entry.errors.no_bpjs %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-keterangan_bpjs">Keterangan BPJS</label><select id="care-<%= index %>-keterangan_bpjs" name="careEntries[<%= index %>][keterangan_bpjs]"><option value="">Pilih status</option><option value="Aktif" <%= entry.keterangan_bpjs === 'Aktif' ? 'selected' : '' %>>Aktif</option><option value="Meninggal" <%= entry.keterangan_bpjs === 'Meninggal' ? 'selected' : '' %>>Meninggal</option></select><% if (entry.errors && entry.errors.keterangan_bpjs) { %><small class="field-error"><%= entry.errors.keterangan_bpjs %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-faskes_kelas_1">Nama Faskes Kelas 1</label><input id="care-<%= index %>-faskes_kelas_1" name="careEntries[<%= index %>][faskes_kelas_1]" value="<%= entry.faskes_kelas_1 || '' %>" maxlength="200" placeholder="Nama Faskes Kelas 1"><% if (entry.errors && entry.errors.faskes_kelas_1) { %><small class="field-error"><%= entry.errors.faskes_kelas_1 %></small><% } %></div>
+                <div class="form-field"><label for="care-<%= index %>-faskes_kelas_2">Nama Faskes Kelas 2</label><input id="care-<%= index %>-faskes_kelas_2" name="careEntries[<%= index %>][faskes_kelas_2]" value="<%= entry.faskes_kelas_2 || '' %>" maxlength="200" placeholder="Nama Faskes Kelas 2"><% if (entry.errors && entry.errors.faskes_kelas_2) { %><small class="field-error"><%= entry.errors.faskes_kelas_2 %></small><% } %></div>
+                <div class="form-field care-field-wide"><label for="care-<%= index %>-alamat_faskes">Alamat Faskes</label><textarea id="care-<%= index %>-alamat_faskes" name="careEntries[<%= index %>][alamat_faskes]" rows="2" maxlength="500" placeholder="Alamat Faskes"><%= entry.alamat_faskes || '' %></textarea><% if (entry.errors && entry.errors.alamat_faskes) { %><small class="field-error"><%= entry.errors.alamat_faskes %></small><% } %></div>
+                <div class="form-field care-field-wide"><label for="care-<%= index %>-jenis_kepesertaan">Jenis Kepesertaan BPJS</label><input id="care-<%= index %>-jenis_kepesertaan" name="careEntries[<%= index %>][jenis_kepesertaan]" value="<%= entry.jenis_kepesertaan || '' %>" maxlength="200" placeholder="Contoh: PBI, PPU, PBPU, atau kelas kepesertaan"><% if (entry.errors && entry.errors.jenis_kepesertaan) { %><small class="field-error"><%= entry.errors.jenis_kepesertaan %></small><% } %></div>
               </div>
             </article>
           <% }) %>
@@ -42,7 +48,13 @@
           ['tanggal_keluar', 'Tanggal Keluar Perawatan', 'date'],
           ['rumah_sakit', 'Rumah Sakit', 'text'],
           ['diagnosa', 'Diagnosa', 'textarea'],
-          ['tindakan', 'Tindakan', 'textarea']
+          ['tindakan', 'Tindakan', 'textarea'],
+          ['no_bpjs', 'No. BPJS', 'text'],
+          ['keterangan_bpjs', 'Keterangan BPJS', 'select'],
+          ['faskes_kelas_1', 'Nama Faskes Kelas 1', 'text'],
+          ['faskes_kelas_2', 'Nama Faskes Kelas 2', 'text'],
+          ['alamat_faskes', 'Alamat Faskes', 'textarea'],
+          ['jenis_kepesertaan', 'Jenis Kepesertaan BPJS', 'text']
         ];
         function renumber() {
           const entries = [...container.querySelectorAll('.care-entry')];
@@ -69,9 +81,11 @@
           entry.className = 'care-entry';
           const makeField = (field, label, type) => {
             const id = `care-${index}-${field}`;
-            const control = type === 'textarea'
-              ? `<textarea id="${id}" name="careEntries[${index}][${field}]" rows="2" maxlength="5000" placeholder="Masukkan ${label.toLowerCase()}"></textarea>`
-              : `<input id="${id}" name="careEntries[${index}][${field}]" type="${type}" ${field === 'rumah_sakit' ? 'maxlength="200" placeholder="Nama rumah sakit"' : ''}>`;
+            const control = type === 'select'
+              ? `<select id="${id}" name="careEntries[${index}][${field}]"><option value="">Pilih status</option><option value="Aktif">Aktif</option><option value="Meninggal">Meninggal</option></select>`
+              : type === 'textarea'
+              ? `<textarea id="${id}" name="careEntries[${index}][${field}]" rows="2" maxlength="${field === 'alamat_faskes' ? '500' : '5000'}" placeholder="Masukkan ${label.toLowerCase()}"></textarea>`
+              : `<input id="${id}" name="careEntries[${index}][${field}]" type="${type}" ${field === 'rumah_sakit' || field === 'faskes_kelas_1' || field === 'faskes_kelas_2' || field === 'jenis_kepesertaan' ? 'maxlength="200"' : ''} ${field === 'no_bpjs' ? 'maxlength="30" inputmode="numeric"' : ''}>`;
             return `<div class="form-field${field === 'tindakan' ? ' care-field-wide' : ''}"><label for="${id}">${label}</label>${control}</div>`;
           };
           entry.innerHTML = `<div class="care-entry-heading"><strong>Data Perawatan <span class="care-number">${index + 1}</span></strong><button class="remove-care-entry" type="button" aria-label="Hapus data perawatan ${index + 1}">Hapus</button></div><div class="care-fields">${fields.map(([field, label, type]) => makeField(field, label, type)).join('')}</div>`;
@@ -99,6 +113,12 @@
               <div class="info-item"><small>Rumah Sakit</small><strong><%= entry.rumah_sakit || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Diagnosa</small><strong class="pre-line"><%= entry.diagnosa || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Tindakan</small><strong class="pre-line"><%= entry.tindakan || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>No. BPJS</small><strong><%= entry.no_bpjs || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Keterangan BPJS</small><strong><%= entry.keterangan_bpjs || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Nama Faskes Kelas 1</small><strong><%= entry.faskes_kelas_1 || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Nama Faskes Kelas 2</small><strong><%= entry.faskes_kelas_2 || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Alamat Faskes</small><strong class="pre-line"><%= entry.alamat_faskes || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Jenis Kepesertaan BPJS</small><strong><%= entry.jenis_kepesertaan || 'Belum dilengkapi' %></strong></div>
             </div>
           </article>
         <% }) %>

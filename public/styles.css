@@ -71,8 +71,8 @@ tbody tr:hover{background:#fcfdff}
 .form-panel-heading{min-height:74px}.form-panel-heading b{color:#e15e5e}
 .input-table-wrap{padding:0 15px}
 .input-table{min-width:840px}.input-table th{padding:0 10px}.input-table td{padding:9px 8px;height:68px}
-.input-table input,.form-field input,.form-field textarea{width:100%;border:1px solid #e1e6ef;background:#fff;border-radius:6px;padding:10px 11px;color:#2f3c54;font-size:11px;outline:none}
-.input-table input{min-width:125px;height:36px}.input-table input:focus,.form-field input:focus,.form-field textarea:focus{border-color:#7799ee;box-shadow:0 0 0 3px #3568e812}
+.input-table input,.form-field input,.form-field textarea,.form-field select{width:100%;border:1px solid #e1e6ef;background:#fff;border-radius:6px;padding:10px 11px;color:#2f3c54;font-size:11px;outline:none}
+.input-table input{min-width:125px;height:36px}.input-table input:focus,.form-field input:focus,.form-field textarea:focus,.form-field select:focus{border-color:#7799ee;box-shadow:0 0 0 3px #3568e812}
 .input-table input::placeholder,.form-field input::placeholder,.form-field textarea::placeholder{color:#a0a9b8}
 .row-number{color:#98a3b5;font-size:10px}
 .remove-row{width:29px;height:29px;border:1px solid #e8ebf1;border-radius:6px;background:#fff;color:#9aa4b4;font-size:19px;line-height:1}

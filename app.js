@@ -17,7 +17,19 @@ const ROLES = {
 };
 const CASE_STATUSES = ['draft', 'menunggu_bpjs', 'sudah_dilengkapi'];
 const PATIENT_FIELDS = ['nama_pasien', 'no_ktp', 'tanggal_lahir', 'no_rekam_medis'];
-const CARE_FIELDS = ['tanggal_masuk', 'tanggal_keluar', 'rumah_sakit', 'diagnosa', 'tindakan'];
+const CARE_FIELDS = [
+  'tanggal_masuk',
+  'tanggal_keluar',
+  'rumah_sakit',
+  'diagnosa',
+  'tindakan',
+  'no_bpjs',
+  'keterangan_bpjs',
+  'faskes_kelas_1',
+  'faskes_kelas_2',
+  'alamat_faskes',
+  'jenis_kepesertaan',
+];
 
 if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   throw new Error('SESSION_SECRET wajib diatur dan memiliki minimal 32 karakter.');
@@ -202,6 +214,14 @@ function validateCareEntry(row) {
   if (row.rumah_sakit.length > 200) errors.rumah_sakit = 'Rumah sakit maksimal 200 karakter.';
   if (row.diagnosa.length > 5000) errors.diagnosa = 'Diagnosa maksimal 5.000 karakter.';
   if (row.tindakan.length > 5000) errors.tindakan = 'Tindakan maksimal 5.000 karakter.';
+  if ((row.no_bpjs || '').length > 30) errors.no_bpjs = 'No. BPJS maksimal 30 karakter.';
+  if (row.keterangan_bpjs && !['Aktif', 'Meninggal'].includes(row.keterangan_bpjs)) {
+    errors.keterangan_bpjs = 'Keterangan BPJS harus Aktif atau Meninggal.';
+  }
+  if ((row.faskes_kelas_1 || '').length > 200) errors.faskes_kelas_1 = 'Nama Faskes Kelas 1 maksimal 200 karakter.';
+  if ((row.faskes_kelas_2 || '').length > 200) errors.faskes_kelas_2 = 'Nama Faskes Kelas 2 maksimal 200 karakter.';
+  if ((row.alamat_faskes || '').length > 500) errors.alamat_faskes = 'Alamat Faskes maksimal 500 karakter.';
+  if ((row.jenis_kepesertaan || '').length > 200) errors.jenis_kepesertaan = 'Jenis kepesertaan maksimal 200 karakter.';
   return errors;
 }
 
@@ -524,8 +544,10 @@ app.post('/cases/:id/completion', requireRole(ROLES.OFFICER), async (req, res) =
     for (const entry of careEntries) {
       await connection.execute(
         `INSERT INTO care_entries
-         (case_id, tanggal_masuk, tanggal_keluar, rumah_sakit, diagnosa, tindakan, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         (case_id, tanggal_masuk, tanggal_keluar, rumah_sakit, diagnosa, tindakan,
+          no_bpjs, keterangan_bpjs, faskes_kelas_1, faskes_kelas_2, alamat_faskes,
+          jenis_kepesertaan, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           record.id,
           entry.tanggal_masuk || null,
@@ -533,6 +555,12 @@ app.post('/cases/:id/completion', requireRole(ROLES.OFFICER), async (req, res) =
           entry.rumah_sakit || null,
           entry.diagnosa || null,
           entry.tindakan || null,
+          entry.no_bpjs || null,
+          entry.keterangan_bpjs || null,
+          entry.faskes_kelas_1 || null,
+          entry.faskes_kelas_2 || null,
+          entry.alamat_faskes || null,
+          entry.jenis_kepesertaan || null,
           req.session.user.id,
         ],
       );
