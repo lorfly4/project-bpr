@@ -215,8 +215,8 @@ function validateCareEntry(row) {
   if (row.diagnosa.length > 5000) errors.diagnosa = 'Diagnosa maksimal 5.000 karakter.';
   if (row.tindakan.length > 5000) errors.tindakan = 'Tindakan maksimal 5.000 karakter.';
   if ((row.no_bpjs || '').length > 30) errors.no_bpjs = 'No. BPJS maksimal 30 karakter.';
-  if (row.keterangan_bpjs && !['Aktif', 'Meninggal'].includes(row.keterangan_bpjs)) {
-    errors.keterangan_bpjs = 'Keterangan BPJS harus Aktif atau Meninggal.';
+  if (row.keterangan_bpjs && !['Aktif', 'Meninggal', 'Non Aktif Di Akhir Bulan'].includes(row.keterangan_bpjs)) {
+    errors.keterangan_bpjs = 'Keterangan BPJS harus Aktif, Meninggal atau Non Aktif Di Akhir Bulan.';
   }
   if ((row.faskes_kelas_1 || '').length > 200) errors.faskes_kelas_1 = 'Nama Faskes Kelas 1 maksimal 200 karakter.';
   if ((row.faskes_kelas_2 || '').length > 200) errors.faskes_kelas_2 = 'Nama Faskes Kelas 2 maksimal 200 karakter.';
