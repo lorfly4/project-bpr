@@ -5,7 +5,9 @@ const session = require('express-session');
 const { Store } = session;
 const bcrypt = require('bcrypt');
 const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
 const path = require('node:path');
+const multer = require('multer');
 const pool = require('./db');
 
 const app = express();
@@ -30,6 +32,18 @@ const CARE_FIELDS = [
   'alamat_faskes',
   'jenis_kepesertaan',
 ];
+const MITRA_ACTIVITY_STATUSES = [
+  'kirim_brosur',
+  'minta_demo',
+  'menunggu_persetujuan_owner',
+  'closing',
+  'hubungi_kembali',
+];
+const MITRA_UPLOAD_DIR = path.join(__dirname, 'private_uploads', 'mitra-ktp');
+const mitraUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+});
 
 if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   throw new Error('SESSION_SECRET wajib diatur dan memiliki minimal 32 karakter.');
@@ -123,6 +137,13 @@ app.use((req, res, next) => {
     menunggu_bpjs: 'Menunggu BPJS',
     sudah_dilengkapi: 'Sudah Dilengkapi',
   }[status] || status);
+  res.locals.mitraActivityStatusLabel = (status) => ({
+    kirim_brosur: 'Kirim brosur',
+    minta_demo: 'Minta di-demokan',
+    menunggu_persetujuan_owner: 'Menunggu persetujuan Owner',
+    closing: 'Closing',
+    hubungi_kembali: 'Minta dihubungi kembali',
+  }[status] || status);
   next();
 });
 
@@ -141,8 +162,22 @@ function csrfProtection(req, res, next) {
 }
 
 app.use((req, res, next) => {
-  if (req.method === 'POST') return csrfProtection(req, res, next);
-  next();
+  if (req.method !== 'POST') return next();
+  if (req.path === '/mitra/pendaftaran' && req.is('multipart/form-data')) {
+    return mitraUpload.single('ktp')(req, res, (error) => {
+      if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+        flash(req, 'error', 'Ukuran file KTP maksimal 5 MB.');
+        return res.redirect('/mitra/pendaftaran');
+      }
+      if (error instanceof multer.MulterError) {
+        flash(req, 'error', 'Unggahan KTP tidak valid. Unggah satu file dengan ukuran maksimal 5 MB.');
+        return res.redirect('/mitra/pendaftaran');
+      }
+      if (error) return next(error);
+      return csrfProtection(req, res, next);
+    });
+  }
+  return csrfProtection(req, res, next);
 });
 
 function requireAuth(req, res, next) {
@@ -175,6 +210,101 @@ function validDate(input) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) return false;
   const date = new Date(`${input}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === input;
+}
+
+function validateMitraRegistration(mitra, hasKtpFile) {
+  const errors = {};
+  const requiredFields = [
+    'nama_mitra',
+    'tanggal_lahir',
+    'no_ktp',
+    'alamat_ktp',
+    'alamat_domisili',
+    'no_rekening',
+    'nama_pemilik_rekening',
+    'nama_bank',
+    'nama_keluarga',
+    'no_hp_keluarga',
+  ];
+  const labels = {
+    nama_mitra: 'Nama mitra',
+    tanggal_lahir: 'Tanggal lahir',
+    no_ktp: 'No. KTP',
+    alamat_ktp: 'Alamat sesuai KTP',
+    alamat_domisili: 'Alamat domisili',
+    no_rekening: 'No. rekening bank',
+    nama_pemilik_rekening: 'Nama pemilik rekening',
+    nama_bank: 'Nama bank',
+    nama_keluarga: 'Nama keluarga tidak serumah',
+    no_hp_keluarga: 'No. HP keluarga tidak serumah',
+  };
+  for (const field of requiredFields) {
+    if (!mitra[field]) errors[field] = `${labels[field]} wajib diisi.`;
+  }
+  if (mitra.no_ktp && !/^\d{16}$/.test(mitra.no_ktp)) {
+    errors.no_ktp = 'No. KTP harus tepat 16 digit angka.';
+  }
+  if (mitra.tanggal_lahir && !validDate(mitra.tanggal_lahir)) {
+    errors.tanggal_lahir = 'Tanggal lahir tidak valid.';
+  } else if (mitra.tanggal_lahir && mitra.tanggal_lahir > new Date().toISOString().slice(0, 10)) {
+    errors.tanggal_lahir = 'Tanggal lahir tidak boleh di masa depan.';
+  }
+  if (!hasKtpFile) errors.ktp = 'File KTP wajib diunggah.';
+  const maxLengths = {
+    nama_mitra: 150,
+    alamat_ktp: 500,
+    alamat_domisili: 500,
+    no_rekening: 50,
+    nama_pemilik_rekening: 150,
+    nama_bank: 100,
+    nama_keluarga: 150,
+    no_hp_keluarga: 20,
+    nama_organisasi_ojol: 150,
+  };
+  for (const [field, maxLength] of Object.entries(maxLengths)) {
+    if (mitra[field].length > maxLength) {
+      errors[field] = `Maksimal ${maxLength} karakter.`;
+    }
+  }
+  if (mitra.no_hp_keluarga && !/^\+?\d{8,15}$/.test(mitra.no_hp_keluarga)) {
+    errors.no_hp_keluarga = 'No. HP harus berisi 8–15 digit, boleh diawali tanda +.';
+  }
+  return errors;
+}
+
+function validateMitraActivity(activity) {
+  const errors = {};
+  if (!activity.nama_calon_client) errors.nama_calon_client = 'Nama calon client wajib diisi.';
+  if (activity.nama_calon_client.length > 150) errors.nama_calon_client = 'Nama calon client maksimal 150 karakter.';
+  if (!MITRA_ACTIVITY_STATUSES.includes(activity.status)) errors.status = 'Pilih status calon client yang tersedia.';
+  if (!/^\d{1,13}(\.\d{1,2})?$/.test(activity.nominal_penawaran)) {
+    errors.nominal_penawaran = 'Nominal penawaran wajib berupa angka positif (maksimal 2 angka desimal).';
+  }
+  return errors;
+}
+
+function normalizeMitraRegistration(raw = {}) {
+  const fields = [
+    'nama_mitra',
+    'tanggal_lahir',
+    'no_ktp',
+    'alamat_ktp',
+    'alamat_domisili',
+    'no_rekening',
+    'nama_pemilik_rekening',
+    'nama_bank',
+    'nama_keluarga',
+    'no_hp_keluarga',
+    'nama_organisasi_ojol',
+  ];
+  return Object.fromEntries(fields.map((field) => [field, value(raw[field])]));
+}
+
+function identifyKtpFile(buffer) {
+  if (buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'jpg';
+  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buffer.subarray(0, 5).toString('ascii') === '%PDF-') return 'pdf';
+  return '';
 }
 
 function validatePatient(row, requireAll) {
@@ -357,6 +487,169 @@ app.get('/dashboard', requireAuth, async (req, res) => {
     totalPages,
     total: Number(total),
   });
+});
+
+app.get('/mitra/pendaftaran', requireRole(ROLES.ADMIN), async (req, res) => {
+  const [registrations] = await pool.execute(
+    `SELECT id, nama_mitra, nama_bank, created_at
+     FROM mitra_registrations ORDER BY created_at DESC, id DESC`,
+  );
+  res.render('mitra-registration', {
+    title: 'Pendaftaran Mitra',
+    mitra: normalizeMitraRegistration(),
+    errors: {},
+    registrations,
+  });
+});
+
+app.post('/mitra/pendaftaran', requireRole(ROLES.ADMIN), async (req, res) => {
+  const mitra = normalizeMitraRegistration(req.body);
+  const fileExtension = req.file ? identifyKtpFile(req.file.buffer) : '';
+  const errors = validateMitraRegistration(mitra, Boolean(fileExtension));
+  if (req.file && !fileExtension) {
+    errors.ktp = 'File KTP harus berupa gambar JPG/PNG atau dokumen PDF yang valid.';
+  }
+  if (Object.keys(errors).length) {
+    const [registrations] = await pool.execute(
+      `SELECT id, nama_mitra, nama_bank, created_at
+       FROM mitra_registrations ORDER BY created_at DESC, id DESC`,
+    );
+    return res.status(422).render('mitra-registration', {
+      title: 'Pendaftaran Mitra',
+      mitra,
+      errors,
+      registrations,
+    });
+  }
+
+  const ktpFileName = `${crypto.randomBytes(32).toString('hex')}.${fileExtension}`;
+  const ktpFilePath = path.join(MITRA_UPLOAD_DIR, ktpFileName);
+  await fs.mkdir(MITRA_UPLOAD_DIR, { recursive: true });
+  await fs.writeFile(ktpFilePath, req.file.buffer, { flag: 'wx' });
+  try {
+    await pool.execute(
+      `INSERT INTO mitra_registrations
+       (nama_mitra, tanggal_lahir, no_ktp, alamat_ktp, alamat_domisili, ktp_file_name,
+        no_rekening, nama_pemilik_rekening, nama_bank, nama_keluarga, no_hp_keluarga,
+        nama_organisasi_ojol, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        mitra.nama_mitra,
+        mitra.tanggal_lahir,
+        mitra.no_ktp,
+        mitra.alamat_ktp,
+        mitra.alamat_domisili,
+        ktpFileName,
+        mitra.no_rekening,
+        mitra.nama_pemilik_rekening,
+        mitra.nama_bank,
+        mitra.nama_keluarga,
+        mitra.no_hp_keluarga,
+        mitra.nama_organisasi_ojol || null,
+        req.session.user.id,
+      ],
+    );
+  } catch (error) {
+    try {
+      await fs.unlink(ktpFilePath);
+    } catch (cleanupError) {
+      console.error('Gagal menghapus file KTP setelah penyimpanan pendaftaran gagal:', cleanupError);
+    }
+    throw error;
+  }
+  flash(req, 'success', 'Pendaftaran mitra berhasil disimpan.');
+  res.redirect('/mitra/pendaftaran');
+});
+
+app.get('/mitra/pendaftaran/:id/ktp', requireRole(ROLES.ADMIN), async (req, res, next) => {
+  const [rows] = await pool.execute(
+    'SELECT ktp_file_name FROM mitra_registrations WHERE id = ?',
+    [req.params.id],
+  );
+  if (!rows.length) {
+    return res.status(404).render('error', { title: 'File tidak ditemukan', message: 'File KTP tidak ditemukan.' });
+  }
+  const fileName = rows[0].ktp_file_name;
+  if (!/^[a-f0-9]{64}\.(jpg|png|pdf)$/.test(fileName)) {
+    return res.status(500).render('error', { title: 'File tidak tersedia', message: 'File KTP tidak dapat ditampilkan.' });
+  }
+  res.setHeader('Content-Disposition', `inline; filename="KTP-Mitra-${req.params.id}.${path.extname(fileName).slice(1)}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', {
+    jpg: 'image/jpeg',
+    png: 'image/png',
+    pdf: 'application/pdf',
+  }[path.extname(fileName).slice(1)]);
+  res.sendFile(path.join(MITRA_UPLOAD_DIR, fileName), (error) => {
+    if (error && !res.headersSent) next(error);
+  });
+});
+
+app.get('/mitra/activity', requireRole(ROLES.ADMIN), async (req, res) => {
+  const [activities] = await pool.execute(
+    `SELECT id, nama_calon_client, status, nominal_penawaran, created_at
+     FROM mitra_activities ORDER BY created_at DESC, id DESC`,
+  );
+  res.render('mitra-activity', {
+    title: 'Activity Mitra',
+    activities,
+    activity: { nama_calon_client: '', status: 'kirim_brosur', nominal_penawaran: '' },
+    errors: {},
+  });
+});
+
+app.post('/mitra/activity', requireRole(ROLES.ADMIN), async (req, res) => {
+  const activity = {
+    nama_calon_client: value(req.body.nama_calon_client),
+    status: value(req.body.status),
+    nominal_penawaran: value(req.body.nominal_penawaran),
+  };
+  const errors = validateMitraActivity(activity);
+  if (Object.keys(errors).length) {
+    const [activities] = await pool.execute(
+      `SELECT id, nama_calon_client, status, nominal_penawaran, created_at
+       FROM mitra_activities ORDER BY created_at DESC, id DESC`,
+    );
+    return res.status(422).render('mitra-activity', {
+      title: 'Activity Mitra',
+      activities,
+      activity,
+      errors,
+    });
+  }
+  await pool.execute(
+    `INSERT INTO mitra_activities
+     (nama_calon_client, status, nominal_penawaran, created_by, updated_by)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      activity.nama_calon_client,
+      activity.status,
+      activity.nominal_penawaran,
+      req.session.user.id,
+      req.session.user.id,
+    ],
+  );
+  flash(req, 'success', 'Activity calon client berhasil ditambahkan.');
+  res.redirect('/mitra/activity');
+});
+
+app.post('/mitra/activity/:id/status', requireRole(ROLES.ADMIN), async (req, res) => {
+  const status = value(req.body.status);
+  if (!/^\d+$/.test(req.params.id) || !MITRA_ACTIVITY_STATUSES.includes(status)) {
+    return res.status(422).render('error', {
+      title: 'Data tidak valid',
+      message: 'Pilih status calon client yang tersedia.',
+    });
+  }
+  const [result] = await pool.execute(
+    'UPDATE mitra_activities SET status = ?, updated_by = ? WHERE id = ?',
+    [status, req.session.user.id, req.params.id],
+  );
+  if (!result.affectedRows) {
+    return res.status(404).render('error', { title: 'Activity tidak ditemukan', message: 'Activity calon client tidak ditemukan.' });
+  }
+  flash(req, 'success', 'Status activity berhasil diperbarui.');
+  res.redirect('/mitra/activity');
 });
 
 app.get('/cases/new', requireRole(ROLES.ADMIN), (req, res) => {
@@ -611,6 +904,9 @@ module.exports = {
   app,
   validatePatient,
   validateCareEntry,
+  validateMitraRegistration,
+  validateMitraActivity,
+  identifyKtpFile,
   isCareEntryEmpty,
   isCareEntryComplete,
   validDate,

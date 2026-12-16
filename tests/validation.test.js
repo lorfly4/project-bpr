@@ -5,6 +5,9 @@ const assert = require('node:assert/strict');
 const {
   validatePatient,
   validateCareEntry,
+  validateMitraRegistration,
+  validateMitraActivity,
+  identifyKtpFile,
   isCareEntryEmpty,
   isCareEntryComplete,
   validDate,
@@ -95,4 +98,54 @@ test('case selesai hanya jika setiap data perawatan lengkap', () => {
   }), true);
   assert.equal(isCareEntryComplete(entry), true);
   assert.equal(isCareEntryComplete({ ...entry, tindakan: '' }), false);
+});
+
+test('pendaftaran mitra mewajibkan field inti dan KTP 16 digit, tetapi organisasi OJOL opsional', () => {
+  const validMitra = {
+    nama_mitra: 'Mitra Deswa',
+    tanggal_lahir: '1990-04-15',
+    no_ktp: '1234567890123456',
+    alamat_ktp: 'Jl. KTP',
+    alamat_domisili: 'Jl. Domisili',
+    no_rekening: '1234567890',
+    nama_pemilik_rekening: 'Mitra Deswa',
+    nama_bank: 'Bank Contoh',
+    nama_keluarga: 'Keluarga',
+    no_hp_keluarga: '+628123456789',
+    nama_organisasi_ojol: '',
+  };
+  assert.deepEqual(validateMitraRegistration(validMitra, true), {});
+  assert.match(validateMitraRegistration({ ...validMitra, no_ktp: '1234' }, true).no_ktp, /16 digit/);
+  assert.ok(validateMitraRegistration(validMitra, false).ktp);
+  assert.ok(validateMitraRegistration({ ...validMitra, no_hp_keluarga: 'abc' }, true).no_hp_keluarga);
+});
+
+test('activity mitra membatasi status dan nominal penawaran ke nilai yang valid', () => {
+  assert.deepEqual(validateMitraActivity({
+    nama_calon_client: 'Client Contoh',
+    status: 'closing',
+    nominal_penawaran: '1500000.50',
+  }), {});
+  assert.ok(validateMitraActivity({
+    nama_calon_client: '',
+    status: 'status_lain',
+    nominal_penawaran: '-1',
+  }).nama_calon_client);
+  assert.ok(validateMitraActivity({
+    nama_calon_client: 'Client Contoh',
+    status: 'status_lain',
+    nominal_penawaran: '-1',
+  }).status);
+  assert.ok(validateMitraActivity({
+    nama_calon_client: 'Client Contoh',
+    status: 'closing',
+    nominal_penawaran: '1.999',
+  }).nominal_penawaran);
+});
+
+test('unggahan KTP hanya menerima signature file JPG, PNG, atau PDF', () => {
+  assert.equal(identifyKtpFile(Buffer.from([0xff, 0xd8, 0xff, 0x00])), 'jpg');
+  assert.equal(identifyKtpFile(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'png');
+  assert.equal(identifyKtpFile(Buffer.from('%PDF-1.7')), 'pdf');
+  assert.equal(identifyKtpFile(Buffer.from('not a document')), '');
 });

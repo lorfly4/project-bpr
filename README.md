@@ -1,6 +1,6 @@
 # Sistem Pengelolaan Data Deswa Colaboration System
 
-Aplikasi web Express.js + EJS + MySQL untuk alur Admin Deswa dan Petugas BPJS. Ruang lingkupnya hanya input/pengiriman case dan pelengkapan informasi perawatan.
+Aplikasi web Express.js + EJS + MySQL untuk pengelolaan case pasien, pendaftaran Mitra Deswa, dan tindak lanjut calon client.
 
 ## Persyaratan
 
@@ -9,7 +9,7 @@ Aplikasi web Express.js + EJS + MySQL untuk alur Admin Deswa dan Petugas BPJS. R
 
 ## Menjalankan aplikasi
 
-1. Buat database dan tabel dengan menjalankan `schema.sql` pada MySQL. Jika memperbarui database dari versi aplikasi sebelumnya, backup database terlebih dahulu, lalu jalankan `migrations/001_multiple_care_entries.sql` satu kali sebelum menjalankan versi baru.
+1. Buat database dan tabel dengan menjalankan `schema.sql` pada MySQL. Jika memperbarui database dari versi aplikasi sebelumnya, backup database terlebih dahulu, lalu jalankan migration yang belum diterapkan secara berurutan: `migrations/001_multiple_care_entries.sql`, `migrations/002_bpjs_care_fields.sql`, dan `migrations/003_mitra_features.sql`.
 2. Salin `.env.example` menjadi `.env`, lalu isi koneksi MySQL. Atur `SESSION_SECRET` menjadi nilai acak minimal 32 karakter.
 3. Pasang dependensi dengan `npm install`.
 4. Buat akun untuk kedua role:
@@ -33,6 +33,8 @@ Untuk pengembangan, gunakan `npm run dev`. Password disimpan sebagai bcrypt hash
 - Draft dapat diedit, dihapus, lalu dikirim setelah data wajib valid.
 - Petugas BPJS hanya dapat melihat case yang telah dikirim dan menambahkan satu atau beberapa entri perawatan pada satu case. Tiap entri menyimpan tanggal masuk, tanggal keluar, rumah sakit, diagnosa, dan tindakan.
 - Status berubah menjadi `sudah_dilengkapi` setelah setiap entri perawatan terisi lengkap. Entri yang belum lengkap dapat disimpan dan dilanjutkan selama case masih menunggu BPJS.
+- Admin Deswa dapat mendaftarkan mitra, mengunggah KTP (JPG/PNG/PDF, maksimal 5 MB), dan melihat dokumen melalui halaman yang memerlukan login. File KTP disimpan di `private_uploads/mitra-ktp`, bukan di folder publik.
+- Admin Deswa dapat mencatat calon client pada Activity Mitra, mengisi nominal penawaran, dan memperbarui status tindak lanjut.
 
 Migrasi versi lama memindahkan tanggal perawatan yang sudah ada menjadi tanggal masuk. Tanggal keluar tidak dapat disimpulkan dari data lama; case selesai yang belum memiliki tanggal keluar akan dikembalikan ke status `menunggu_bpjs` agar dapat dilengkapi Petugas BPJS.
 

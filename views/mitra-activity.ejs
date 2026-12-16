@@ -1,0 +1,34 @@
+<%- include('partials/header') %>
+<div class="page-heading"><a class="back-link" href="/dashboard">← Kembali ke dashboard</a><span class="eyebrow">PIPELINE CLIENT</span><h1>Activity Mitra</h1><p class="muted">Catat calon client, perkembangan tindak lanjut, dan nominal penawaran.</p></div>
+<div class="panel activity-form-panel">
+  <div class="panel-header"><div><h2>Tambah Activity</h2><p class="muted">Isi informasi calon client dan status tindak lanjut saat ini.</p></div></div>
+  <form action="/mitra/activity" method="post" class="activity-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="activity-fields">
+      <div class="form-field"><label for="nama_calon_client">Nama Calon Client *</label><input id="nama_calon_client" name="nama_calon_client" value="<%= activity.nama_calon_client %>" maxlength="150" required><% if (errors.nama_calon_client) { %><small class="field-error"><%= errors.nama_calon_client %></small><% } %></div>
+      <div class="form-field"><label for="status">Status Calon Client *</label><select id="status" name="status" required><% for (const status of ['kirim_brosur', 'minta_demo', 'menunggu_persetujuan_owner', 'closing', 'hubungi_kembali']) { %><option value="<%= status %>" <%= activity.status === status ? 'selected' : '' %>><%= mitraActivityStatusLabel(status) %></option><% } %></select><% if (errors.status) { %><small class="field-error"><%= errors.status %></small><% } %></div>
+      <div class="form-field"><label for="nominal_penawaran">Nominal Penawaran (Rp) *</label><input id="nominal_penawaran" name="nominal_penawaran" type="number" min="0" max="9999999999999.99" step="0.01" value="<%= activity.nominal_penawaran %>" placeholder="Contoh: 1500000" required><% if (errors.nominal_penawaran) { %><small class="field-error"><%= errors.nominal_penawaran %></small><% } %></div>
+      <button class="button button-primary activity-submit" type="submit">Tambah Activity <span>＋</span></button>
+    </div>
+  </form>
+</div>
+<div class="panel activity-list-panel">
+  <div class="panel-header"><div><h2>Daftar Activity Mitra</h2><p class="muted"><%= activities.length %> calon client</p></div></div>
+  <div class="table-wrap">
+    <table class="activity-table"><thead><tr><th>Nama Calon Client</th><th>Status</th><th>Nominal Penawaran</th><th>Tanggal Dibuat</th><th>Perbarui Status</th></tr></thead>
+      <tbody>
+      <% if (!activities.length) { %><tr><td class="empty-cell" colspan="5"><strong>Belum ada activity calon client</strong><small>Tambahkan activity untuk mulai mencatat tindak lanjut.</small></td></tr><% } %>
+      <% activities.forEach((item) => { %>
+        <tr>
+          <td class="patient-name"><%= item.nama_calon_client %></td>
+          <td><span class="activity-status activity-status-<%= item.status %>"><%= mitraActivityStatusLabel(item.status) %></span></td>
+          <td><%= new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 }).format(Number(item.nominal_penawaran)) %></td>
+          <td><%= new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(item.created_at)) %></td>
+          <td><form action="/mitra/activity/<%= item.id %>/status" method="post" class="status-update-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><select name="status" aria-label="Status baru untuk <%= item.nama_calon_client %>"><% for (const status of ['kirim_brosur', 'minta_demo', 'menunggu_persetujuan_owner', 'closing', 'hubungi_kembali']) { %><option value="<%= status %>" <%= item.status === status ? 'selected' : '' %>><%= mitraActivityStatusLabel(status) %></option><% } %></select><button class="button button-light button-small" type="submit">Simpan</button></form></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('partials/footer') %>

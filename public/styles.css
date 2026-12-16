@@ -119,3 +119,25 @@ tbody tr:hover{background:#fcfdff}
 .care-read-entry .info-grid{padding:0}
 .empty-care{margin:0 20px 20px;padding:16px;border-radius:7px;background:#f8f9fc;color:#8994a7;text-align:center;font-size:11px}
 @media(max-width:760px){.care-form{padding:0 14px 16px}.care-fields{grid-template-columns:1fr}.care-field-wide{grid-column:auto}.care-read-list{padding:0 14px 16px}.care-alert{margin:0 14px 12px}}
+.mitra-form{padding:0;display:flex;flex-direction:column;gap:14px}
+.mitra-form .panel{padding-bottom:20px}
+.mitra-form .form-grid{padding:0 22px}
+.mitra-form .form-field small{font-weight:400}
+.mitra-form input[type=file]{padding:8px;font-size:10px}
+.mitra-form-panel .form-footer{margin:20px 22px 0;padding:16px 0 0}
+.mitra-list-panel,.activity-list-panel{margin-top:16px}
+.mitra-table,.activity-table{min-width:700px}
+.activity-form-panel{padding-bottom:20px}
+.activity-form{padding:0 20px}
+.activity-fields{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;align-items:end;gap:12px}
+.activity-fields .form-field{min-width:150px}
+.activity-submit{height:36px;margin-bottom:1px}
+.status-update-form{display:flex;align-items:center;gap:7px}
+.status-update-form select{max-width:180px;height:32px;border:1px solid #e3e8f0;border-radius:6px;background:#fff;color:#65728a;font-size:10px;padding:0 7px}
+.activity-status{display:inline-flex;padding:6px 9px;border-radius:20px;background:#edf3ff;color:#3568d8;font-size:9px;font-weight:700}
+.activity-status-closing{background:#e8f7f0;color:#17845c}
+.activity-status-menunggu_persetujuan_owner{background:#fff6e3;color:#a97919}
+.activity-status-hubungi_kembali{background:#f2efff;color:#7154bd}
+.mobile-nav{display:none}
+@media(max-width:1000px){.activity-fields{grid-template-columns:1fr 1fr}.activity-submit{align-self:end}}
+@media(max-width:760px){.mobile-nav{display:flex;gap:7px;overflow-x:auto;padding:9px 14px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none}.mobile-nav::-webkit-scrollbar{display:none}.mobile-nav a{flex:none;padding:7px 9px;border-radius:6px;background:#f4f6fb;color:#59667d;font-size:10px;font-weight:700}.mobile-nav a:hover{background:#edf3ff;color:#3263dc}.mitra-form .form-grid{grid-template-columns:1fr;padding:0 15px}.mitra-form-panel .form-footer{margin:17px 15px 0;align-items:flex-start}.activity-form{padding:0 15px}.activity-fields{grid-template-columns:1fr}.activity-submit{align-self:flex-start}.status-update-form{align-items:flex-start;flex-direction:column}.status-update-form select{max-width:200px;width:100%}}

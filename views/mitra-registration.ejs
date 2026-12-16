@@ -1,0 +1,47 @@
+<%- include('partials/header') %>
+<div class="page-heading"><a class="back-link" href="/dashboard">← Kembali ke dashboard</a><span class="eyebrow">DATA MITRA</span><h1>Pendaftaran Mitra Deswa</h1><p class="muted">Lengkapi profil, informasi rekening, dan kontak keluarga mitra.</p></div>
+<form action="/mitra/pendaftaran" method="post" enctype="multipart/form-data" class="edit-form mitra-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="panel">
+    <div class="panel-header"><div><h2>Informasi Mitra</h2><p class="muted">Semua data wajib diisi kecuali organisasi mitra ojek online.</p></div></div>
+    <div class="form-grid">
+      <div class="form-field"><label for="nama_mitra">Nama Mitra *</label><input id="nama_mitra" name="nama_mitra" value="<%= mitra.nama_mitra %>" maxlength="150" required><% if (errors.nama_mitra) { %><small class="field-error"><%= errors.nama_mitra %></small><% } %></div>
+      <div class="form-field"><label for="tanggal_lahir">Tanggal Lahir *</label><input id="tanggal_lahir" name="tanggal_lahir" type="date" value="<%= mitra.tanggal_lahir %>" required><% if (errors.tanggal_lahir) { %><small class="field-error"><%= errors.tanggal_lahir %></small><% } %></div>
+      <div class="form-field"><label for="no_ktp">No. KTP *</label><input id="no_ktp" name="no_ktp" value="<%= mitra.no_ktp %>" inputmode="numeric" pattern="\d{16}" maxlength="16" minlength="16" required><% if (errors.no_ktp) { %><small class="field-error"><%= errors.no_ktp %></small><% } %></div>
+      <div class="form-field"><label for="ktp">Upload KTP * <small>(JPG, PNG, atau PDF; maks. 5 MB)</small></label><input id="ktp" name="ktp" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required><% if (errors.ktp) { %><small class="field-error"><%= errors.ktp %></small><% } %></div>
+      <div class="form-field"><label for="alamat_ktp">Alamat Sesuai KTP *</label><textarea id="alamat_ktp" name="alamat_ktp" rows="3" maxlength="500" required><%= mitra.alamat_ktp %></textarea><% if (errors.alamat_ktp) { %><small class="field-error"><%= errors.alamat_ktp %></small><% } %></div>
+      <div class="form-field"><label for="alamat_domisili">Alamat Domisili *</label><textarea id="alamat_domisili" name="alamat_domisili" rows="3" maxlength="500" required><%= mitra.alamat_domisili %></textarea><% if (errors.alamat_domisili) { %><small class="field-error"><%= errors.alamat_domisili %></small><% } %></div>
+    </div>
+  </div>
+  <div class="panel mitra-form-panel">
+    <div class="panel-header"><div><h2>Informasi Rekening</h2><p class="muted">Pastikan nama pemilik sesuai dengan rekening bank.</p></div></div>
+    <div class="form-grid">
+      <div class="form-field"><label for="no_rekening">No. Rekening Bank *</label><input id="no_rekening" name="no_rekening" value="<%= mitra.no_rekening %>" maxlength="50" required><% if (errors.no_rekening) { %><small class="field-error"><%= errors.no_rekening %></small><% } %></div>
+      <div class="form-field"><label for="nama_pemilik_rekening">Nama Pemilik Rekening *</label><input id="nama_pemilik_rekening" name="nama_pemilik_rekening" value="<%= mitra.nama_pemilik_rekening %>" maxlength="150" required><% if (errors.nama_pemilik_rekening) { %><small class="field-error"><%= errors.nama_pemilik_rekening %></small><% } %></div>
+      <div class="form-field"><label for="nama_bank">Nama Bank *</label><input id="nama_bank" name="nama_bank" value="<%= mitra.nama_bank %>" maxlength="100" required><% if (errors.nama_bank) { %><small class="field-error"><%= errors.nama_bank %></small><% } %></div>
+    </div>
+  </div>
+  <div class="panel mitra-form-panel">
+    <div class="panel-header"><div><h2>Kontak Keluarga & Organisasi</h2><p class="muted">Kontak keluarga harus tidak tinggal serumah dengan mitra.</p></div></div>
+    <div class="form-grid">
+      <div class="form-field"><label for="nama_keluarga">Nama Keluarga Tidak Serumah *</label><input id="nama_keluarga" name="nama_keluarga" value="<%= mitra.nama_keluarga %>" maxlength="150" required><% if (errors.nama_keluarga) { %><small class="field-error"><%= errors.nama_keluarga %></small><% } %></div>
+      <div class="form-field"><label for="no_hp_keluarga">No. HP Keluarga Tidak Serumah *</label><input id="no_hp_keluarga" name="no_hp_keluarga" value="<%= mitra.no_hp_keluarga %>" inputmode="tel" maxlength="20" required><% if (errors.no_hp_keluarga) { %><small class="field-error"><%= errors.no_hp_keluarga %></small><% } %></div>
+      <div class="form-field"><label for="nama_organisasi_ojol">Nama Organisasi Mitra OJOL <span class="muted">(jika ada)</span></label><input id="nama_organisasi_ojol" name="nama_organisasi_ojol" value="<%= mitra.nama_organisasi_ojol %>" maxlength="150"><% if (errors.nama_organisasi_ojol) { %><small class="field-error"><%= errors.nama_organisasi_ojol %></small><% } %></div>
+    </div>
+    <div class="form-footer"><span class="muted">Periksa kembali data sebelum menyimpan.</span><button class="button button-primary" type="submit">Simpan Pendaftaran <span>→</span></button></div>
+  </div>
+</form>
+<div class="panel mitra-list-panel">
+  <div class="panel-header"><div><h2>Pendaftaran Tersimpan</h2><p class="muted"><%= registrations.length %> mitra</p></div></div>
+  <div class="table-wrap">
+    <table class="mitra-table"><thead><tr><th>Nama Mitra</th><th>Nama Bank</th><th>Tanggal Daftar</th><th>Dokumen</th></tr></thead>
+      <tbody>
+      <% if (!registrations.length) { %><tr><td class="empty-cell" colspan="4"><strong>Belum ada pendaftaran mitra</strong></td></tr><% } %>
+      <% registrations.forEach((registration) => { %>
+        <tr><td class="patient-name"><%= registration.nama_mitra %></td><td><%= registration.nama_bank %></td><td><%= new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(registration.created_at)) %></td><td><a class="text-link" href="/mitra/pendaftaran/<%= registration.id %>/ktp" target="_blank" rel="noopener">Lihat KTP ↗</a></td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('partials/footer') %>
