@@ -9,7 +9,7 @@ Aplikasi web Express.js + EJS + MySQL untuk pengelolaan case pasien, pendaftaran
 
 ## Menjalankan aplikasi
 
-1. Buat database dan tabel dengan menjalankan `schema.sql` pada MySQL. Jika memperbarui database dari versi aplikasi sebelumnya, backup database terlebih dahulu, lalu jalankan migration yang belum diterapkan secara berurutan: `migrations/001_multiple_care_entries.sql`, `migrations/002_bpjs_care_fields.sql`, `migrations/003_mitra_features.sql`, dan `migrations/004_mitra_user_accounts.sql`.
+1. Buat database dan tabel dengan menjalankan `schema.sql` pada MySQL. Jika memperbarui database dari versi aplikasi sebelumnya, backup database terlebih dahulu, lalu jalankan migration yang belum diterapkan secara berurutan: `migrations/001_multiple_care_entries.sql`, `migrations/002_bpjs_care_fields.sql`, `migrations/003_mitra_features.sql`, `migrations/004_mitra_user_accounts.sql`, dan `migrations/005_mitra_activity_product.sql`.
 2. Salin `.env.example` menjadi `.env`, lalu isi koneksi MySQL. Atur `SESSION_SECRET` menjadi nilai acak minimal 32 karakter.
 3. Pasang dependensi dengan `npm install`.
 4. Buat akun untuk kedua role:
@@ -36,6 +36,7 @@ Untuk pengembangan, gunakan `npm run dev`. Password disimpan sebagai bcrypt hash
 - Admin Deswa dapat mendaftarkan mitra, mengunggah KTP (JPG/PNG/PDF, maksimal 5 MB), dan melihat dokumen melalui halaman yang memerlukan login. File KTP disimpan di `private_uploads/mitra-ktp`, bukan di folder publik.
 - Mitra dapat mendaftar melalui tautan di halaman masuk. Pendaftaran membuat akun login dengan role `mitra`; password di-hash, dan registrasi profil serta akun disimpan dalam satu transaksi. Admin juga dapat membuat pendaftaran akun dari halaman Pendaftaran Mitra.
 - Mitra hanya dapat melihat, menambah, dan memperbarui activity yang terhubung ke pendaftarannya sendiri. Admin Deswa dapat melihat seluruh activity.
+- Admin dapat membuka detail lengkap pendaftaran dari tabel mitra. Activity mencatat produk sebagai teks bebas (maksimal 200 karakter).
 
 Migrasi versi lama memindahkan tanggal perawatan yang sudah ada menjadi tanggal masuk. Tanggal keluar tidak dapat disimpulkan dari data lama; case selesai yang belum memiliki tanggal keluar akan dikembalikan ke status `menunggu_bpjs` agar dapat dilengkapi Petugas BPJS.
 

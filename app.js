@@ -294,6 +294,8 @@ function validateMitraActivity(activity) {
   const errors = {};
   if (!activity.nama_calon_client) errors.nama_calon_client = 'Nama calon client wajib diisi.';
   if (activity.nama_calon_client.length > 150) errors.nama_calon_client = 'Nama calon client maksimal 150 karakter.';
+  if (!activity.produk) errors.produk = 'Produk wajib diisi.';
+  if (activity.produk.length > 200) errors.produk = 'Produk maksimal 200 karakter.';
   if (!MITRA_ACTIVITY_STATUSES.includes(activity.status)) errors.status = 'Pilih status calon client yang tersedia.';
   if (!/^\d{1,13}(\.\d{1,2})?$/.test(activity.nominal_penawaran)) {
     errors.nominal_penawaran = 'Nominal penawaran wajib berupa angka positif (maksimal 2 angka desimal).';
@@ -702,6 +704,23 @@ app.post('/mitra/pendaftaran', requireRole(ROLES.ADMIN), (req, res) => (
   submitMitraRegistration(req, res, false)
 ));
 
+app.get('/mitra/pendaftaran/:id', requireRole(ROLES.ADMIN), async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) {
+    return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Data pendaftaran mitra tidak ditemukan.' });
+  }
+  const [rows] = await pool.execute(
+    `SELECT mr.*, u.email AS user_email
+     FROM mitra_registrations mr
+     LEFT JOIN users u ON u.id = mr.user_id
+     WHERE mr.id = ?`,
+    [req.params.id],
+  );
+  if (!rows.length) {
+    return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Data pendaftaran mitra tidak ditemukan.' });
+  }
+  res.render('mitra-detail', { title: 'Detail Mitra', record: rows[0] });
+});
+
 app.get('/mitra/pendaftaran/:id/ktp', requireRole(ROLES.ADMIN), async (req, res, next) => {
   const [rows] = await pool.execute(
     'SELECT ktp_file_name FROM mitra_registrations WHERE id = ?',
@@ -732,7 +751,7 @@ app.get('/mitra/activity', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, re
     return res.status(403).render('error', { title: 'Akses ditolak', message: 'Akun ini tidak terhubung dengan pendaftaran mitra.' });
   }
   const [activities] = await pool.execute(
-    `SELECT a.id, a.nama_calon_client, a.status, a.nominal_penawaran, a.created_at,
+    `SELECT a.id, a.nama_calon_client, a.produk, a.status, a.nominal_penawaran, a.created_at,
             mr.nama_mitra
      FROM mitra_activities a
      LEFT JOIN mitra_registrations mr ON mr.id = a.mitra_registration_id
@@ -743,7 +762,7 @@ app.get('/mitra/activity', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, re
   res.render('mitra-activity', {
     title: 'Activity Mitra',
     activities,
-    activity: { nama_calon_client: '', status: 'kirim_brosur', nominal_penawaran: '' },
+    activity: { nama_calon_client: '', produk: '', status: 'kirim_brosur', nominal_penawaran: '' },
     errors: {},
     isAdmin,
   });
@@ -756,13 +775,14 @@ app.post('/mitra/activity', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, r
   }
   const activity = {
     nama_calon_client: value(req.body.nama_calon_client),
+    produk: value(req.body.produk),
     status: value(req.body.status),
     nominal_penawaran: value(req.body.nominal_penawaran),
   };
   const errors = validateMitraActivity(activity);
   if (Object.keys(errors).length) {
     const [activities] = await pool.execute(
-      `SELECT a.id, a.nama_calon_client, a.status, a.nominal_penawaran, a.created_at,
+      `SELECT a.id, a.nama_calon_client, a.produk, a.status, a.nominal_penawaran, a.created_at,
               mr.nama_mitra
        FROM mitra_activities a
        LEFT JOIN mitra_registrations mr ON mr.id = a.mitra_registration_id
@@ -780,10 +800,11 @@ app.post('/mitra/activity', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, r
   }
   await pool.execute(
     `INSERT INTO mitra_activities
-     (nama_calon_client, status, nominal_penawaran, created_by, updated_by, mitra_registration_id)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+     (nama_calon_client, produk, status, nominal_penawaran, created_by, updated_by, mitra_registration_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
       activity.nama_calon_client,
+      activity.produk,
       activity.status,
       activity.nominal_penawaran,
       req.session.user.id,

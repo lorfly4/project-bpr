@@ -124,21 +124,37 @@ test('pendaftaran mitra mewajibkan field inti dan KTP 16 digit, tetapi organisas
 test('activity mitra membatasi status dan nominal penawaran ke nilai yang valid', () => {
   assert.deepEqual(validateMitraActivity({
     nama_calon_client: 'Client Contoh',
+    produk: 'Paket Basic',
     status: 'closing',
     nominal_penawaran: '1500000.50',
   }), {});
   assert.ok(validateMitraActivity({
     nama_calon_client: '',
+    produk: '',
     status: 'status_lain',
     nominal_penawaran: '-1',
   }).nama_calon_client);
   assert.ok(validateMitraActivity({
     nama_calon_client: 'Client Contoh',
+    produk: '',
+    status: 'closing',
+    nominal_penawaran: '1500000',
+  }).produk);
+  assert.ok(validateMitraActivity({
+    nama_calon_client: 'Client Contoh',
+    produk: 'P'.repeat(201),
+    status: 'closing',
+    nominal_penawaran: '1500000',
+  }).produk);
+  assert.ok(validateMitraActivity({
+    nama_calon_client: 'Client Contoh',
+    produk: 'Paket Basic',
     status: 'status_lain',
     nominal_penawaran: '-1',
   }).status);
   assert.ok(validateMitraActivity({
     nama_calon_client: 'Client Contoh',
+    produk: 'Paket Basic',
     status: 'closing',
     nominal_penawaran: '1.999',
   }).nominal_penawaran);

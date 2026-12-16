@@ -41,11 +41,11 @@
 <% if (!isPublic) { %><div class="panel mitra-list-panel">
   <div class="panel-header"><div><h2>Pendaftaran Tersimpan</h2><p class="muted"><%= registrations.length %> mitra</p></div></div>
   <div class="table-wrap">
-    <table class="mitra-table"><thead><tr><th>Nama Mitra</th><th>Email Akun</th><th>Nama Bank</th><th>Tanggal Daftar</th><th>Dokumen</th></tr></thead>
+    <table class="mitra-table"><thead><tr><th>Nama Mitra</th><th>Email Akun</th><th>Nama Bank</th><th>Tanggal Daftar</th><th>Detail</th></tr></thead>
       <tbody>
       <% if (!registrations.length) { %><tr><td class="empty-cell" colspan="5"><strong>Belum ada pendaftaran mitra</strong></td></tr><% } %>
       <% registrations.forEach((registration) => { %>
-        <tr><td class="patient-name"><%= registration.nama_mitra %></td><td><%= registration.user_id ? registration.user_email : 'Belum ada akun' %></td><td><%= registration.nama_bank %></td><td><%= new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(registration.created_at)) %></td><td><a class="text-link" href="/mitra/pendaftaran/<%= registration.id %>/ktp" target="_blank" rel="noopener">Lihat KTP ↗</a></td></tr>
+        <tr><td class="patient-name"><%= registration.nama_mitra %></td><td><%= registration.user_id ? registration.user_email : 'Belum ada akun' %></td><td><%= registration.nama_bank %></td><td><%= new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(registration.created_at)) %></td><td><a class="text-link" href="/mitra/pendaftaran/<%= registration.id %>">Lihat Detail →</a></td></tr>
       <% }) %>
       </tbody>
     </table>

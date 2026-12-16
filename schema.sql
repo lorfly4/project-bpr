@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS mitra_registrations (
 CREATE TABLE IF NOT EXISTS mitra_activities (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   nama_calon_client VARCHAR(150) NOT NULL,
+  produk VARCHAR(200) NOT NULL,
   status ENUM(
     'kirim_brosur',
     'minta_demo',
