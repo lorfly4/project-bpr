@@ -16,6 +16,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET;
 const ROLES = {
   ADMIN: 'admin_deswa',
   OFFICER: 'petugas_bpjs',
+  MITRA: 'mitra',
 };
 const CASE_STATUSES = ['draft', 'menunggu_bpjs', 'sudah_dilengkapi'];
 const PATIENT_FIELDS = ['nama_pasien', 'no_ktp', 'tanggal_lahir', 'no_rekam_medis'];
@@ -163,15 +164,15 @@ function csrfProtection(req, res, next) {
 
 app.use((req, res, next) => {
   if (req.method !== 'POST') return next();
-  if (req.path === '/mitra/pendaftaran' && req.is('multipart/form-data')) {
+  if (['/mitra/pendaftaran', '/mitra/registrasi'].includes(req.path) && req.is('multipart/form-data')) {
     return mitraUpload.single('ktp')(req, res, (error) => {
       if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
         flash(req, 'error', 'Ukuran file KTP maksimal 5 MB.');
-        return res.redirect('/mitra/pendaftaran');
+        return res.redirect(req.path === '/mitra/registrasi' ? '/mitra/registrasi' : '/mitra/pendaftaran');
       }
       if (error instanceof multer.MulterError) {
         flash(req, 'error', 'Unggahan KTP tidak valid. Unggah satu file dengan ukuran maksimal 5 MB.');
-        return res.redirect('/mitra/pendaftaran');
+        return res.redirect(req.path === '/mitra/registrasi' ? '/mitra/registrasi' : '/mitra/pendaftaran');
       }
       if (error) return next(error);
       return csrfProtection(req, res, next);
@@ -268,6 +269,23 @@ function validateMitraRegistration(mitra, hasKtpFile) {
   }
   if (mitra.no_hp_keluarga && !/^\+?\d{8,15}$/.test(mitra.no_hp_keluarga)) {
     errors.no_hp_keluarga = 'No. HP harus berisi 8–15 digit, boleh diawali tanda +.';
+  }
+  return errors;
+}
+
+function validateMitraAccount(account) {
+  const errors = {};
+  if (!account.email) {
+    errors.email = 'Email wajib diisi.';
+  } else if (account.email.length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email)) {
+    errors.email = 'Masukkan alamat email yang valid (maksimal 190 karakter).';
+  }
+  if (!account.password) {
+    errors.password = 'Kata sandi wajib diisi.';
+  } else if (account.password.length < 10) {
+    errors.password = 'Kata sandi minimal 10 karakter.';
+  } else if (Buffer.byteLength(account.password, 'utf8') > 72) {
+    errors.password = 'Kata sandi maksimal 72 byte.';
   }
   return errors;
 }
@@ -402,13 +420,14 @@ async function findCase(id) {
 }
 
 function canViewCase(user, record) {
-  return user.role === ROLES.ADMIN || record.status !== 'draft';
+  return user.role === ROLES.ADMIN
+    || (user.role === ROLES.OFFICER && record.status !== 'draft');
 }
 
 app.get('/', (req, res) => res.redirect(req.session.user ? '/dashboard' : '/login'));
 
 app.get('/login', (req, res) => {
-  if (req.session.user) return res.redirect('/dashboard');
+  if (req.session.user) return res.redirect(req.session.user.role === ROLES.MITRA ? '/mitra/activity' : '/dashboard');
   res.render('login', { title: 'Masuk' });
 });
 
@@ -420,15 +439,33 @@ app.post('/login', async (req, res) => {
     [email],
   );
   const account = users[0];
-  if (!account || ![ROLES.ADMIN, ROLES.OFFICER].includes(account.role) || !(await bcrypt.compare(password, account.password))) {
+  if (!account || ![ROLES.ADMIN, ROLES.OFFICER, ROLES.MITRA].includes(account.role) || !(await bcrypt.compare(password, account.password))) {
     flash(req, 'error', 'Email atau kata sandi tidak sesuai.');
     return res.redirect('/login');
   }
+  let mitraRegistrationId = null;
+  if (account.role === ROLES.MITRA) {
+    const [registrations] = await pool.execute(
+      'SELECT id FROM mitra_registrations WHERE user_id = ? LIMIT 1',
+      [account.id],
+    );
+    if (!registrations.length) {
+      flash(req, 'error', 'Email atau kata sandi tidak sesuai.');
+      return res.redirect('/login');
+    }
+    mitraRegistrationId = registrations[0].id;
+  }
   await new Promise((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
-  req.session.user = { id: account.id, name: account.name, email: account.email, role: account.role };
+  req.session.user = {
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    role: account.role,
+    mitraRegistrationId,
+  };
   req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   flash(req, 'success', `Selamat datang, ${account.name}.`);
-  res.redirect('/dashboard');
+  res.redirect(account.role === ROLES.MITRA ? '/mitra/activity' : '/dashboard');
 });
 
 app.post('/logout', requireAuth, (req, res, next) => {
@@ -441,6 +478,10 @@ app.post('/logout', requireAuth, (req, res, next) => {
 
 app.get('/dashboard', requireAuth, async (req, res) => {
   const user = req.session.user;
+  if (user.role === ROLES.MITRA) return res.redirect('/mitra/activity');
+  if (![ROLES.ADMIN, ROLES.OFFICER].includes(user.role)) {
+    return res.status(403).render('error', { title: 'Akses ditolak', message: 'Anda tidak memiliki izin untuk melihat dashboard ini.' });
+  }
   const [counts] = await pool.execute(
     `SELECT status, COUNT(*) AS total FROM cases
      ${user.role === ROLES.OFFICER ? "WHERE status <> 'draft'" : ''}
@@ -491,48 +532,106 @@ app.get('/dashboard', requireAuth, async (req, res) => {
 
 app.get('/mitra/pendaftaran', requireRole(ROLES.ADMIN), async (req, res) => {
   const [registrations] = await pool.execute(
-    `SELECT id, nama_mitra, nama_bank, created_at
-     FROM mitra_registrations ORDER BY created_at DESC, id DESC`,
+    `SELECT mr.id, mr.user_id, mr.nama_mitra, mr.nama_bank, mr.created_at, u.email AS user_email
+     FROM mitra_registrations mr
+     LEFT JOIN users u ON u.id = mr.user_id
+     ORDER BY mr.created_at DESC, mr.id DESC`,
   );
   res.render('mitra-registration', {
     title: 'Pendaftaran Mitra',
     mitra: normalizeMitraRegistration(),
+    account: { email: '' },
     errors: {},
     registrations,
+    isPublic: false,
   });
 });
 
-app.post('/mitra/pendaftaran', requireRole(ROLES.ADMIN), async (req, res) => {
+app.get('/mitra/registrasi', (req, res) => {
+  if (req.session.user) {
+    return res.redirect(req.session.user.role === ROLES.MITRA ? '/mitra/activity' : '/dashboard');
+  }
+  res.render('mitra-registration', {
+    title: 'Registrasi Mitra',
+    mitra: normalizeMitraRegistration(),
+    account: { email: '' },
+    errors: {},
+    registrations: [],
+    isPublic: true,
+  });
+});
+
+async function submitMitraRegistration(req, res, isPublic) {
   const mitra = normalizeMitraRegistration(req.body);
+  const account = {
+    email: value(req.body.email).toLowerCase(),
+    password: typeof req.body.password === 'string' ? req.body.password : '',
+  };
   const fileExtension = req.file ? identifyKtpFile(req.file.buffer) : '';
-  const errors = validateMitraRegistration(mitra, Boolean(fileExtension));
+  const errors = {
+    ...validateMitraRegistration(mitra, Boolean(fileExtension)),
+    ...validateMitraAccount(account),
+  };
   if (req.file && !fileExtension) {
     errors.ktp = 'File KTP harus berupa gambar JPG/PNG atau dokumen PDF yang valid.';
   }
-  if (Object.keys(errors).length) {
-    const [registrations] = await pool.execute(
-      `SELECT id, nama_mitra, nama_bank, created_at
-       FROM mitra_registrations ORDER BY created_at DESC, id DESC`,
+  let registrations = [];
+  if (!isPublic) {
+    [registrations] = await pool.execute(
+      `SELECT mr.id, mr.user_id, mr.nama_mitra, mr.nama_bank, mr.created_at, u.email AS user_email
+       FROM mitra_registrations mr
+       LEFT JOIN users u ON u.id = mr.user_id
+       ORDER BY mr.created_at DESC, mr.id DESC`,
     );
+  }
+  if (Object.keys(errors).length) {
     return res.status(422).render('mitra-registration', {
-      title: 'Pendaftaran Mitra',
+      title: isPublic ? 'Registrasi Mitra' : 'Pendaftaran Mitra',
       mitra,
+      account: { email: account.email },
       errors,
       registrations,
+      isPublic,
+    });
+  }
+
+  const [existingUsers] = await pool.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [account.email]);
+  if (existingUsers.length) {
+    errors.email = 'Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.';
+    return res.status(422).render('mitra-registration', {
+      title: isPublic ? 'Registrasi Mitra' : 'Pendaftaran Mitra',
+      mitra,
+      account: { email: account.email },
+      errors,
+      registrations,
+      isPublic,
     });
   }
 
   const ktpFileName = `${crypto.randomBytes(32).toString('hex')}.${fileExtension}`;
   const ktpFilePath = path.join(MITRA_UPLOAD_DIR, ktpFileName);
+  const passwordHash = await bcrypt.hash(account.password, 12);
   await fs.mkdir(MITRA_UPLOAD_DIR, { recursive: true });
   await fs.writeFile(ktpFilePath, req.file.buffer, { flag: 'wx' });
+  let connection;
+  let transactionStarted = false;
+  let newUserId;
+  let newRegistrationId;
   try {
-    await pool.execute(
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [userResult] = await connection.execute(
+      'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
+      [mitra.nama_mitra, account.email, passwordHash, ROLES.MITRA],
+    );
+    newUserId = userResult.insertId;
+    const [registrationResult] = await connection.execute(
       `INSERT INTO mitra_registrations
        (nama_mitra, tanggal_lahir, no_ktp, alamat_ktp, alamat_domisili, ktp_file_name,
         no_rekening, nama_pemilik_rekening, nama_bank, nama_keluarga, no_hp_keluarga,
-        nama_organisasi_ojol, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        nama_organisasi_ojol, created_by, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         mitra.nama_mitra,
         mitra.tanggal_lahir,
@@ -546,20 +645,62 @@ app.post('/mitra/pendaftaran', requireRole(ROLES.ADMIN), async (req, res) => {
         mitra.nama_keluarga,
         mitra.no_hp_keluarga,
         mitra.nama_organisasi_ojol || null,
-        req.session.user.id,
+        isPublic ? null : req.session.user.id,
+        newUserId,
       ],
     );
+    newRegistrationId = registrationResult.insertId;
+    await connection.commit();
+    transactionStarted = false;
   } catch (error) {
+    if (connection && transactionStarted) await connection.rollback();
     try {
       await fs.unlink(ktpFilePath);
     } catch (cleanupError) {
       console.error('Gagal menghapus file KTP setelah penyimpanan pendaftaran gagal:', cleanupError);
     }
+    if (error.code === 'ER_DUP_ENTRY') {
+      errors.email = 'Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.';
+      return res.status(422).render('mitra-registration', {
+        title: isPublic ? 'Registrasi Mitra' : 'Pendaftaran Mitra',
+        mitra,
+        account: { email: account.email },
+        errors,
+        registrations,
+        isPublic,
+      });
+    }
     throw error;
+  } finally {
+    if (connection) connection.release();
+  }
+  if (isPublic) {
+    await new Promise((resolve, reject) => req.session.regenerate((error) => error ? reject(error) : resolve()));
+    req.session.user = {
+      id: newUserId,
+      name: mitra.nama_mitra,
+      email: account.email,
+      role: ROLES.MITRA,
+      mitraRegistrationId: newRegistrationId,
+    };
+    req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+    flash(req, 'success', 'Registrasi berhasil. Akun Anda sudah aktif.');
+    return res.redirect('/mitra/activity');
   }
   flash(req, 'success', 'Pendaftaran mitra berhasil disimpan.');
   res.redirect('/mitra/pendaftaran');
+}
+
+app.post('/mitra/registrasi', (req, res) => {
+  if (req.session.user) {
+    return res.redirect(req.session.user.role === ROLES.MITRA ? '/mitra/activity' : '/dashboard');
+  }
+  return submitMitraRegistration(req, res, true);
 });
+
+app.post('/mitra/pendaftaran', requireRole(ROLES.ADMIN), (req, res) => (
+  submitMitraRegistration(req, res, false)
+));
 
 app.get('/mitra/pendaftaran/:id/ktp', requireRole(ROLES.ADMIN), async (req, res, next) => {
   const [rows] = await pool.execute(
@@ -585,20 +726,34 @@ app.get('/mitra/pendaftaran/:id/ktp', requireRole(ROLES.ADMIN), async (req, res,
   });
 });
 
-app.get('/mitra/activity', requireRole(ROLES.ADMIN), async (req, res) => {
+app.get('/mitra/activity', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, res) => {
+  const isAdmin = req.session.user.role === ROLES.ADMIN;
+  if (!isAdmin && !req.session.user.mitraRegistrationId) {
+    return res.status(403).render('error', { title: 'Akses ditolak', message: 'Akun ini tidak terhubung dengan pendaftaran mitra.' });
+  }
   const [activities] = await pool.execute(
-    `SELECT id, nama_calon_client, status, nominal_penawaran, created_at
-     FROM mitra_activities ORDER BY created_at DESC, id DESC`,
+    `SELECT a.id, a.nama_calon_client, a.status, a.nominal_penawaran, a.created_at,
+            mr.nama_mitra
+     FROM mitra_activities a
+     LEFT JOIN mitra_registrations mr ON mr.id = a.mitra_registration_id
+     ${isAdmin ? '' : 'WHERE a.mitra_registration_id = ?'}
+     ORDER BY a.created_at DESC, a.id DESC`,
+    isAdmin ? [] : [req.session.user.mitraRegistrationId],
   );
   res.render('mitra-activity', {
     title: 'Activity Mitra',
     activities,
     activity: { nama_calon_client: '', status: 'kirim_brosur', nominal_penawaran: '' },
     errors: {},
+    isAdmin,
   });
 });
 
-app.post('/mitra/activity', requireRole(ROLES.ADMIN), async (req, res) => {
+app.post('/mitra/activity', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, res) => {
+  const isAdmin = req.session.user.role === ROLES.ADMIN;
+  if (!isAdmin && !req.session.user.mitraRegistrationId) {
+    return res.status(403).render('error', { title: 'Akses ditolak', message: 'Akun ini tidak terhubung dengan pendaftaran mitra.' });
+  }
   const activity = {
     nama_calon_client: value(req.body.nama_calon_client),
     status: value(req.body.status),
@@ -607,33 +762,40 @@ app.post('/mitra/activity', requireRole(ROLES.ADMIN), async (req, res) => {
   const errors = validateMitraActivity(activity);
   if (Object.keys(errors).length) {
     const [activities] = await pool.execute(
-      `SELECT id, nama_calon_client, status, nominal_penawaran, created_at
-       FROM mitra_activities ORDER BY created_at DESC, id DESC`,
+      `SELECT a.id, a.nama_calon_client, a.status, a.nominal_penawaran, a.created_at,
+              mr.nama_mitra
+       FROM mitra_activities a
+       LEFT JOIN mitra_registrations mr ON mr.id = a.mitra_registration_id
+       ${isAdmin ? '' : 'WHERE a.mitra_registration_id = ?'}
+       ORDER BY a.created_at DESC, a.id DESC`,
+      isAdmin ? [] : [req.session.user.mitraRegistrationId],
     );
     return res.status(422).render('mitra-activity', {
       title: 'Activity Mitra',
       activities,
       activity,
       errors,
+      isAdmin,
     });
   }
   await pool.execute(
     `INSERT INTO mitra_activities
-     (nama_calon_client, status, nominal_penawaran, created_by, updated_by)
-     VALUES (?, ?, ?, ?, ?)`,
+     (nama_calon_client, status, nominal_penawaran, created_by, updated_by, mitra_registration_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     [
       activity.nama_calon_client,
       activity.status,
       activity.nominal_penawaran,
       req.session.user.id,
       req.session.user.id,
+      isAdmin ? null : req.session.user.mitraRegistrationId,
     ],
   );
   flash(req, 'success', 'Activity calon client berhasil ditambahkan.');
   res.redirect('/mitra/activity');
 });
 
-app.post('/mitra/activity/:id/status', requireRole(ROLES.ADMIN), async (req, res) => {
+app.post('/mitra/activity/:id/status', requireRole(ROLES.ADMIN, ROLES.MITRA), async (req, res) => {
   const status = value(req.body.status);
   if (!/^\d+$/.test(req.params.id) || !MITRA_ACTIVITY_STATUSES.includes(status)) {
     return res.status(422).render('error', {
@@ -641,9 +803,16 @@ app.post('/mitra/activity/:id/status', requireRole(ROLES.ADMIN), async (req, res
       message: 'Pilih status calon client yang tersedia.',
     });
   }
+  const isAdmin = req.session.user.role === ROLES.ADMIN;
+  if (!isAdmin && !req.session.user.mitraRegistrationId) {
+    return res.status(403).render('error', { title: 'Akses ditolak', message: 'Akun ini tidak terhubung dengan pendaftaran mitra.' });
+  }
   const [result] = await pool.execute(
-    'UPDATE mitra_activities SET status = ?, updated_by = ? WHERE id = ?',
-    [status, req.session.user.id, req.params.id],
+    `UPDATE mitra_activities SET status = ?, updated_by = ?
+     WHERE id = ? ${isAdmin ? '' : 'AND mitra_registration_id = ?'}`,
+    isAdmin
+      ? [status, req.session.user.id, req.params.id]
+      : [status, req.session.user.id, req.params.id, req.session.user.mitraRegistrationId],
   );
   if (!result.affectedRows) {
     return res.status(404).render('error', { title: 'Activity tidak ditemukan', message: 'Activity calon client tidak ditemukan.' });
@@ -905,6 +1074,7 @@ module.exports = {
   validatePatient,
   validateCareEntry,
   validateMitraRegistration,
+  validateMitraAccount,
   validateMitraActivity,
   identifyKtpFile,
   isCareEntryEmpty,

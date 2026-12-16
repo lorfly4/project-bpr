@@ -11,17 +11,19 @@
 <% if (user) { %>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/dashboard"><span class="brand-mark">B</span><span>Deswa <span class="brand-muted">Colaboration System</span></span></a>
+      <a class="brand" href="<%= user.role === 'mitra' ? '/mitra/activity' : '/dashboard' %>"><span class="brand-mark">B</span><span>Deswa <span class="brand-muted">Colaboration System</span></span></a>
       <div class="sidebar-label">MENU UTAMA</div>
-      <a class="nav-link <%= title === 'Dashboard' ? 'active' : '' %>" href="/dashboard"><span class="nav-icon">▦</span>Dashboard</a>
+      <% if (user.role !== 'mitra') { %><a class="nav-link <%= title === 'Dashboard' ? 'active' : '' %>" href="/dashboard"><span class="nav-icon">▦</span>Dashboard</a><% } %>
       <% if (user.role === 'admin_deswa') { %>
         <a class="nav-link <%= title === 'Tambah Data Pasien' ? 'active' : '' %>" href="/cases/new"><span class="nav-icon">＋</span>Tambah Data</a>
         <a class="nav-link <%= title === 'Pendaftaran Mitra' ? 'active' : '' %>" href="/mitra/pendaftaran"><span class="nav-icon">♙</span>Pendaftaran Mitra</a>
         <a class="nav-link <%= title === 'Activity Mitra' ? 'active' : '' %>" href="/mitra/activity"><span class="nav-icon">↗</span>Activity Mitra</a>
+      <% } else if (user.role === 'mitra') { %>
+        <a class="nav-link <%= title === 'Activity Mitra' ? 'active' : '' %>" href="/mitra/activity"><span class="nav-icon">↗</span>Activity Mitra Saya</a>
       <% } %>
       <div class="sidebar-bottom">
         <div class="help-card"><span class="help-icon">i</span><strong>Butuh bantuan?</strong><small>Hubungi administrator sistem.</small></div>
-        <div class="user-mini"><span class="avatar"><%= user.name.slice(0, 1).toUpperCase() %></span><span class="user-mini-info"><strong><%= user.name %></strong><small><%= user.role === 'admin_deswa' ? 'Admin Deswa' : 'Petugas BPJS' %></small></span></div>
+        <div class="user-mini"><span class="avatar"><%= user.name.slice(0, 1).toUpperCase() %></span><span class="user-mini-info"><strong><%= user.name %></strong><small><%= user.role === 'admin_deswa' ? 'Admin Deswa' : user.role === 'mitra' ? 'Mitra Deswa' : 'Petugas BPJS' %></small></span></div>
       </div>
     </aside>
     <main class="main-area">
@@ -32,11 +34,13 @@
         </div>
       </header>
       <nav class="mobile-nav" aria-label="Navigasi utama">
-        <a href="/dashboard">Dashboard</a>
+        <% if (user.role !== 'mitra') { %><a href="/dashboard">Dashboard</a><% } %>
         <% if (user.role === 'admin_deswa') { %>
           <a href="/cases/new">Tambah Data</a>
           <a href="/mitra/pendaftaran">Pendaftaran Mitra</a>
           <a href="/mitra/activity">Activity Mitra</a>
+        <% } else if (user.role === 'mitra') { %>
+          <a href="/mitra/activity">Activity Saya</a>
         <% } %>
       </nav>
       <section class="page-content">

@@ -6,6 +6,7 @@ const {
   validatePatient,
   validateCareEntry,
   validateMitraRegistration,
+  validateMitraAccount,
   validateMitraActivity,
   identifyKtpFile,
   isCareEntryEmpty,
@@ -141,6 +142,25 @@ test('activity mitra membatasi status dan nominal penawaran ke nilai yang valid'
     status: 'closing',
     nominal_penawaran: '1.999',
   }).nominal_penawaran);
+});
+
+test('akun mitra memerlukan email valid dan kata sandi minimal 10 karakter', () => {
+  assert.deepEqual(validateMitraAccount({
+    email: 'mitra@example.com',
+    password: 'password-aman',
+  }), {});
+  assert.ok(validateMitraAccount({
+    email: 'bukan-email',
+    password: 'short',
+  }).email);
+  assert.ok(validateMitraAccount({
+    email: 'mitra@example.com',
+    password: 'short',
+  }).password);
+  assert.ok(validateMitraAccount({
+    email: 'mitra@example.com',
+    password: 'é'.repeat(37),
+  }).password);
 });
 
 test('unggahan KTP hanya menerima signature file JPG, PNG, atau PDF', () => {

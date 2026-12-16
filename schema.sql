@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(150) NOT NULL,
   email VARCHAR(190) NOT NULL,
   password VARCHAR(255) NOT NULL,
-  role ENUM('admin_deswa', 'petugas_bpjs') NOT NULL,
+  role ENUM('admin_deswa', 'petugas_bpjs', 'mitra') NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -81,12 +81,15 @@ CREATE TABLE IF NOT EXISTS mitra_registrations (
   nama_keluarga VARCHAR(150) NOT NULL,
   no_hp_keluarga VARCHAR(20) NOT NULL,
   nama_organisasi_ojol VARCHAR(150) NULL,
-  created_by BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NULL,
+  created_by BIGINT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_mitra_registrations_nama (nama_mitra),
   KEY idx_mitra_registrations_no_ktp (no_ktp),
+  UNIQUE KEY uq_mitra_registrations_user_id (user_id),
+  CONSTRAINT fk_mitra_registrations_user FOREIGN KEY (user_id) REFERENCES users (id),
   CONSTRAINT fk_mitra_registrations_created_by FOREIGN KEY (created_by) REFERENCES users (id)
 ) ENGINE=InnoDB;
 
@@ -101,12 +104,15 @@ CREATE TABLE IF NOT EXISTS mitra_activities (
     'hubungi_kembali'
   ) NOT NULL DEFAULT 'kirim_brosur',
   nominal_penawaran DECIMAL(15,2) NOT NULL,
+  mitra_registration_id BIGINT UNSIGNED NULL,
   created_by BIGINT UNSIGNED NOT NULL,
   updated_by BIGINT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_mitra_activities_status_created (status, created_at),
+  KEY idx_mitra_activities_registration (mitra_registration_id),
+  CONSTRAINT fk_mitra_activities_registration FOREIGN KEY (mitra_registration_id) REFERENCES mitra_registrations (id),
   CONSTRAINT fk_mitra_activities_created_by FOREIGN KEY (created_by) REFERENCES users (id),
   CONSTRAINT fk_mitra_activities_updated_by FOREIGN KEY (updated_by) REFERENCES users (id)
 ) ENGINE=InnoDB;

@@ -14,7 +14,7 @@
     <div class="login-form-wrap">
       <span class="eyebrow">SELAMAT DATANG</span>
       <h2>Masuk ke akun Anda</h2>
-      <p class="muted">Gunakan akun yang telah dibuat oleh administrator.</p>
+      <p class="muted">Masuk dengan akun Deswa Anda, atau daftar sebagai mitra.</p>
       <% if (flash) { %><div class="alert alert-<%= flash.type %>" role="alert"><%= flash.message %></div><% } %>
       <form method="post" action="/login" class="form-stack">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -24,7 +24,7 @@
         <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
         <button class="button button-primary button-full" type="submit">Masuk <span>→</span></button>
       </form>
-      <p class="login-note">Akses hanya untuk pengguna terdaftar.</p>
+      <p class="login-note">Belum menjadi mitra? <a class="text-link" href="/mitra/registrasi">Registrasi Mitra Deswa →</a></p>
     </div>
   </div>
 </div>
