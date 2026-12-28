@@ -1,19 +1,19 @@
 <%- include('partials/header') %>
 <div class="page-heading heading-between">
   <div><span class="eyebrow">RINGKASAN</span><h1>Dashboard</h1><p class="muted"><%= user.role === 'admin_deswa' ? 'Pantau dan kelola seluruh data case pasien.' : 'Lihat case yang perlu dilengkapi informasi perawatannya.' %></p></div>
-  <% if (user.role === 'admin_deswa') { %><a class="button button-primary" href="/cases/new"><span class="button-plus">＋</span> Tambah Data Pasien</a><% } %>
+  <% if (user.role === 'admin_deswa') { %><a class="button button-primary" href="/cases/new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Tambah Data Pasien</a><% } %>
 </div>
 <div class="summary-grid">
-  <a class="summary-card summary-all" href="/dashboard"><span class="summary-icon">▦</span><span class="summary-label">Total Case</span><strong><%= Object.values(summary).reduce((sum, count) => sum + count, 0) %></strong><small>Seluruh data pasien</small></a>
-  <a class="summary-card" href="/dashboard?status=draft"><span class="summary-icon icon-draft">◷</span><span class="summary-label">Draft</span><strong><%= summary.draft %></strong><small>Belum dikirim</small></a>
-  <a class="summary-card" href="/dashboard?status=menunggu_bpjs"><span class="summary-icon icon-waiting">↗</span><span class="summary-label">Menunggu BPJS</span><strong><%= summary.menunggu_bpjs %></strong><small>Menunggu dilengkapi</small></a>
-  <a class="summary-card" href="/dashboard?status=sudah_dilengkapi"><span class="summary-icon icon-done">✓</span><span class="summary-label">Sudah Dilengkapi</span><strong><%= summary.sudah_dilengkapi %></strong><small>Data telah lengkap</small></a>
+  <a class="summary-card summary-all" href="/dashboard"><span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg></span><span class="summary-label">Total Case</span><strong><%= Object.values(summary).reduce((sum, count) => sum + count, 0) %></strong><small>Seluruh data pasien</small></a>
+  <a class="summary-card" href="/dashboard?status=draft"><span class="summary-icon icon-draft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg></span><span class="summary-label">Draft</span><strong><%= summary.draft %></strong><small>Belum dikirim</small></a>
+  <a class="summary-card" href="/dashboard?status=menunggu_bpjs"><span class="summary-icon icon-waiting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="summary-label">Menunggu BPJS</span><strong><%= summary.menunggu_bpjs %></strong><small>Menunggu dilengkapi</small></a>
+  <a class="summary-card" href="/dashboard?status=sudah_dilengkapi"><span class="summary-icon icon-done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><span class="summary-label">Sudah Dilengkapi</span><strong><%= summary.sudah_dilengkapi %></strong><small>Data telah lengkap</small></a>
 </div>
 <div class="panel">
   <div class="panel-header">
     <div><h2>Daftar Case</h2><p class="muted"><%= total %> data ditemukan</p></div>
     <form class="filter-form" action="/dashboard" method="get">
-      <label class="search-box"><span>⌕</span><input type="search" name="q" value="<%= search %>" placeholder="Cari pasien, KTP, atau No. RM"></label>
+      <label class="search-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><input type="search" name="q" value="<%= search %>" placeholder="Cari pasien, KTP, atau No. RM"></label>
       <select name="status" aria-label="Filter status">
         <option value="">Semua status</option>
         <% for (const status of (user.role === 'admin_deswa' ? ['draft', 'menunggu_bpjs', 'sudah_dilengkapi'] : ['menunggu_bpjs', 'sudah_dilengkapi'])) { %><option value="<%= status %>" <%= statusFilter === status ? 'selected' : '' %>><%= statusLabel(status) %></option><% } %>
@@ -25,7 +25,7 @@
     <table>
       <thead><tr><th>Nama Pasien</th><th>No. KTP</th><th>Tanggal Lahir</th><th>No. Rekam Medis</th><th>Status</th><th></th></tr></thead>
       <tbody>
-      <% if (!cases.length) { %><tr><td class="empty-cell" colspan="6"><span class="empty-icon">⌕</span><strong>Belum ada data case</strong><small>Coba ubah filter atau tambahkan data pasien baru.</small></td></tr><% } %>
+      <% if (!cases.length) { %><tr><td class="empty-cell" colspan="6"><strong>Belum ada data case</strong><small>Coba ubah filter atau tambahkan data pasien baru.</small></td></tr><% } %>
       <% cases.forEach((item) => { %>
         <tr>
           <td><a class="patient-name" href="/cases/<%= item.id %>"><%= item.nama_pasien || 'Belum diisi' %></a><small class="table-id">CASE-<%= String(item.id).padStart(5, '0') %></small></td>

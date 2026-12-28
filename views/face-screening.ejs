@@ -32,7 +32,7 @@
   </section>
   <section class="panel detail-panel">
     <div class="panel-header"><div><h2>Aspek Pemeriksaan</h2><p class="muted">Catat temuan dan status masing-masing aspek.</p></div><span class="section-number">02</span></div>
-    <div class="mitra-detail-grid">
+    <div class="panel" style="margin:16px 20px 20px">
       <% const aspectLabels = [
         ['kesimetrisan_senyum', 'Kesimetrisan wajah dan senyum'],
         ['warna_kulit', 'Warna kulit (pucat, kuning, kebiruan)'],
@@ -41,13 +41,20 @@
         ['bengkak', 'Bengkak (kelopak, pipi, rahang)'],
         ['kulit', 'Kulit (ruam, lesi, jerawat, tahi lalat)']
       ]; %>
-      <% for (const [key, label] of aspectLabels) { const aspect = screening.aspects[key] || { temuan: '', status: '' }; %>
-        <div class="panel mitra-detail-card">
-          <h3><%= label %></h3>
-          <div class="form-field"><label for="aspek_<%= key %>_temuan">Temuan</label><textarea id="aspek_<%= key %>_temuan" name="aspek_<%= key %>_temuan" rows="2" maxlength="1000" <%= readOnly ? 'disabled' : '' %>><%= aspect.temuan %></textarea></div>
-          <div class="form-field"><label for="aspek_<%= key %>_status">Status</label><select id="aspek_<%= key %>_status" name="aspek_<%= key %>_status" <%= readOnly ? 'disabled' : '' %>><option value="">Pilih status</option><option value="Normal" <%= aspect.status === 'Normal' ? 'selected' : '' %>>Normal</option><option value="Perlu dicek" <%= aspect.status === 'Perlu dicek' ? 'selected' : '' %>>Perlu dicek</option></select></div>
-        </div>
-      <% } %>
+      <div class="table-wrap">
+        <table class="screening-aspects">
+          <thead><tr><th>Aspek</th><th>Temuan</th><th>Status</th></tr></thead>
+          <tbody>
+          <% for (const [key, label] of aspectLabels) { const aspect = screening.aspects[key] || { temuan: '', status: '' }; %>
+            <tr>
+              <td><strong><%= label %></strong></td>
+              <td><div class="form-field"><label for="aspek_<%= key %>_temuan">Temuan</label><textarea id="aspek_<%= key %>_temuan" name="aspek_<%= key %>_temuan" rows="2" maxlength="1000" <%= readOnly ? 'disabled' : '' %>><%= aspect.temuan %></textarea></div></td>
+              <td><div class="form-field"><label for="aspek_<%= key %>_status">Status</label><select id="aspek_<%= key %>_status" name="aspek_<%= key %>_status" <%= readOnly ? 'disabled' : '' %>><option value="">Pilih status</option><option value="Normal" <%= aspect.status === 'Normal' ? 'selected' : '' %>>Normal</option><option value="Perlu dicek" <%= aspect.status === 'Perlu dicek' ? 'selected' : '' %>>Perlu dicek</option></select></div></td>
+            </tr>
+          <% } %>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
   <section class="panel detail-panel">

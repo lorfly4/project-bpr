@@ -38,7 +38,7 @@
             </article>
           <% }) %>
         </div>
-        <div class="care-form-controls"><button class="button button-light button-small" id="add-care-entry" type="button">＋ Tambah Data Perawatan</button><span class="muted"><span id="care-count"><%= editableEntries.length %></span> entri</span></div>
+        <div class="care-form-controls"><button class="button button-light button-small" id="add-care-entry" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Tambah Data Perawatan</button><span class="muted"><span id="care-count"><%= editableEntries.length %></span> entri</span></div>
         <div class="inline-note"><span>i</span> Isi tanggal masuk dan keluar, rumah sakit, diagnosa, serta tindakan pada setiap entri untuk menyelesaikan case.</div>
         <button class="button button-primary" type="submit">Simpan Data Perawatan</button>
       </form>
@@ -85,7 +85,7 @@
           const makeField = (field, label, type) => {
             const id = `care-${index}-${field}`;
             const control = type === 'select'
-              ? `<select id="${id}" name="careEntries[${index}][${field}]"><option value="">Pilih status</option><option value="Aktif">Aktif</option><option value="Meninggal">Meninggal</option></select>`
+              ? `<select id="${id}" name="careEntries[${index}][${field}]"><option value="">Pilih status</option><option value="Aktif">Aktif</option><option value="Meninggal">Meninggal</option><option value="Non Aktif Di Akhir Bulan">Non Aktif Di Akhir Bulan</option></select>`
               : type === 'textarea'
               ? `<textarea id="${id}" name="careEntries[${index}][${field}]" rows="2" maxlength="${field === 'alamat_faskes' ? '500' : '5000'}" placeholder="Masukkan ${label.toLowerCase()}"></textarea>`
               : `<input id="${id}" name="careEntries[${index}][${field}]" type="${type}" ${field === 'rumah_sakit' || field === 'faskes_kelas_1' || field === 'faskes_kelas_2' || field === 'jenis_kepesertaan' ? 'maxlength="200"' : ''} ${field === 'no_bpjs' ? 'maxlength="30" inputmode="numeric"' : ''}>`;
@@ -110,18 +110,25 @@
         <% careEntries.forEach((entry, index) => { %>
           <article class="care-read-entry">
             <h3>Data Perawatan <span><%= index + 1 %></span></h3>
-            <div class="info-grid info-grid-single">
+            <h4 class="care-group-title">Perawatan</h4>
+            <div class="info-grid">
               <div class="info-item"><small>Tanggal Masuk Perawatan</small><strong><%= entry.tanggal_masuk || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Tanggal Keluar Perawatan</small><strong><%= entry.tanggal_keluar || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Rumah Sakit</small><strong><%= entry.rumah_sakit || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Diagnosa</small><strong class="pre-line"><%= entry.diagnosa || 'Belum dilengkapi' %></strong></div>
-              <div class="info-item"><small>Tindakan</small><strong class="pre-line"><%= entry.tindakan || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item care-field-wide"><small>Tindakan</small><strong class="pre-line"><%= entry.tindakan || 'Belum dilengkapi' %></strong></div>
+            </div>
+            <h4 class="care-group-title">BPJS</h4>
+            <div class="info-grid">
               <div class="info-item"><small>No. BPJS</small><strong><%= entry.no_bpjs || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Keterangan BPJS</small><strong><%= entry.keterangan_bpjs || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item"><small>Jenis Kepesertaan BPJS</small><strong><%= entry.jenis_kepesertaan || 'Belum dilengkapi' %></strong></div>
+            </div>
+            <h4 class="care-group-title">Faskes</h4>
+            <div class="info-grid">
               <div class="info-item"><small>Nama Faskes Kelas 1</small><strong><%= entry.faskes_kelas_1 || 'Belum dilengkapi' %></strong></div>
               <div class="info-item"><small>Nama Faskes Kelas 2</small><strong><%= entry.faskes_kelas_2 || 'Belum dilengkapi' %></strong></div>
-              <div class="info-item"><small>Alamat Faskes</small><strong class="pre-line"><%= entry.alamat_faskes || 'Belum dilengkapi' %></strong></div>
-              <div class="info-item"><small>Jenis Kepesertaan BPJS</small><strong><%= entry.jenis_kepesertaan || 'Belum dilengkapi' %></strong></div>
+              <div class="info-item care-field-wide"><small>Alamat Faskes</small><strong class="pre-line"><%= entry.alamat_faskes || 'Belum dilengkapi' %></strong></div>
             </div>
           </article>
         <% }) %>

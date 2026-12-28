@@ -4,7 +4,7 @@
 <form action="/cases" method="post" id="patient-form">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="panel">
-    <div class="panel-header form-panel-heading"><div><h2>Data Pasien</h2><p class="muted">Field bertanda <b>*</b> wajib untuk pengiriman. Draft boleh disimpan sebagian.</p></div><button class="button button-light button-small" id="add-row" type="button">＋ Tambah Baris</button></div>
+    <div class="panel-header form-panel-heading"><div><h2>Data Pasien</h2><p class="muted">Field bertanda <b>*</b> wajib untuk pengiriman. Draft boleh disimpan sebagian.</p></div><button class="button button-light button-small" id="add-row" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Tambah Baris</button></div>
     <div class="table-wrap input-table-wrap">
       <table class="input-table"><thead><tr><th>No.</th><th>Nama Pasien *</th><th>No. KTP *</th><th>Tanggal Lahir *</th><th>No. Rekam Medis *</th><th></th></tr></thead>
         <tbody id="patient-rows">

@@ -9,7 +9,7 @@
       <div class="form-field"><label for="produk">Produk *</label><input id="produk" name="produk" value="<%= activity.produk %>" maxlength="200" placeholder="Tuliskan nama produk" required><% if (errors.produk) { %><small class="field-error"><%= errors.produk %></small><% } %></div>
       <div class="form-field"><label for="status">Status Calon Client *</label><select id="status" name="status" required><% for (const status of ['kirim_brosur', 'minta_demo', 'menunggu_persetujuan_owner', 'closing', 'hubungi_kembali']) { %><option value="<%= status %>" <%= activity.status === status ? 'selected' : '' %>><%= mitraActivityStatusLabel(status) %></option><% } %></select><% if (errors.status) { %><small class="field-error"><%= errors.status %></small><% } %></div>
       <div class="form-field"><label for="nominal_penawaran">Nominal Penawaran (Rp) *</label><input id="nominal_penawaran" name="nominal_penawaran" type="number" min="0" max="9999999999999.99" step="0.01" value="<%= activity.nominal_penawaran %>" placeholder="Contoh: 1500000" required><% if (errors.nominal_penawaran) { %><small class="field-error"><%= errors.nominal_penawaran %></small><% } %></div>
-      <button class="button button-primary activity-submit" type="submit">Tambah Activity <span>＋</span></button>
+      <button class="button button-primary activity-submit" type="submit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Tambah Activity</button>
     </div>
   </form>
 </div>
