@@ -2,6 +2,14 @@
 
 # Sistem Pengelolaan Data Deswa Colaboration System
 
+## Tambahan Fitur yang Disetujui
+
+Fitur Skrining Wajah (form dan PDF) telah disetujui sebagai perluasan aplikasi.
+Fitur ini hanya menggunakan data case internal dan tidak melakukan integrasi
+ke sistem eksternal. Mitra tidak memiliki akses; Admin Deswa dapat mengisi,
+mengubah, dan mengunduh skrining; Petugas BPJS hanya dapat melihat dan
+mengunduh skrining pada case yang bukan draft.
+
 ## 1. Tujuan Proyek
 
 Bangun aplikasi web untuk mengelola data case pasien BPJS antara Admin

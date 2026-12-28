@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS face_screenings (
+  case_id BIGINT UNSIGNED NOT NULL,
+  data JSON NOT NULL,
+  updated_by BIGINT UNSIGNED NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (case_id),
+  CONSTRAINT fk_face_screenings_case FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE,
+  CONSTRAINT fk_face_screenings_updated_by FOREIGN KEY (updated_by) REFERENCES users (id)
+) ENGINE=InnoDB;

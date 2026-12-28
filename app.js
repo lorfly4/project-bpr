@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const multer = require('multer');
+const PDFDocument = require('pdfkit');
 const pool = require('./db');
 
 const app = express();
@@ -41,6 +42,14 @@ const MITRA_ACTIVITY_STATUSES = [
   'hubungi_kembali',
 ];
 const MITRA_UPLOAD_DIR = path.join(__dirname, 'private_uploads', 'mitra-ktp');
+const FACE_ASPECTS = [
+  ['kesimetrisan_senyum', 'Kesimetrisan wajah dan senyum'],
+  ['warna_kulit', 'Warna kulit (pucat, kuning, kebiruan)'],
+  ['mata', 'Mata (sklera, konjungtiva, kelopak)'],
+  ['bibir_kelembapan', 'Bibir dan kelembapan'],
+  ['bengkak', 'Bengkak (kelopak, pipi, rahang)'],
+  ['kulit', 'Kulit (ruam, lesi, jerawat, tahi lalat)'],
+];
 const mitraUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
@@ -413,6 +422,87 @@ function rowInput(req) {
 
 function rowsWithErrors(rows, rowErrors) {
   return rows.map((row, index) => ({ ...row, errors: rowErrors[index] || {} }));
+}
+
+function normalizeFaceScreening(raw = {}) {
+  const fields = [
+    'nama_pemeriksa',
+    'tanggal_pemeriksaan',
+    'jenis_kelamin',
+    'persetujuan_foto',
+    'metode_alat',
+    'kondisi_cahaya',
+    'kondisi_rias',
+    'kondisi_kacamata',
+    'keluhan_utama',
+    'riwayat_penyakit',
+    'obat',
+    'alergi',
+    'kesimpulan',
+    'rekomendasi_pemeriksaan',
+    'jadwal_kontrol',
+    'saran',
+  ];
+  const data = Object.fromEntries(fields.map((field) => [field, value(raw[field])]));
+  data.aspects = Object.fromEntries(FACE_ASPECTS.map(([key]) => [key, {
+    temuan: value(raw[`aspek_${key}_temuan`]),
+    status: ['Normal', 'Perlu dicek'].includes(value(raw[`aspek_${key}_status`]))
+      ? value(raw[`aspek_${key}_status`])
+      : '',
+  }]));
+  return data;
+}
+
+function validateFaceScreening(data) {
+  const errors = {};
+  if (!data.nama_pemeriksa) errors.nama_pemeriksa = 'Nama pemeriksa wajib diisi.';
+  if (data.nama_pemeriksa.length > 150) errors.nama_pemeriksa = 'Nama pemeriksa maksimal 150 karakter.';
+  if (!data.tanggal_pemeriksaan) {
+    errors.tanggal_pemeriksaan = 'Tanggal pemeriksaan wajib diisi.';
+  } else if (!validDate(data.tanggal_pemeriksaan)) {
+    errors.tanggal_pemeriksaan = 'Tanggal pemeriksaan tidak valid.';
+  }
+  if (!['Laki-laki', 'Perempuan'].includes(data.jenis_kelamin)) {
+    errors.jenis_kelamin = 'Jenis kelamin wajib dipilih.';
+  }
+  if (!['Ya', 'Tidak'].includes(data.persetujuan_foto)) {
+    errors.persetujuan_foto = 'Persetujuan pengambilan foto wajib dipilih.';
+  }
+  const textLimits = {
+    metode_alat: 200,
+    kondisi_cahaya: 200,
+    kondisi_rias: 200,
+    kondisi_kacamata: 200,
+    keluhan_utama: 5000,
+    riwayat_penyakit: 5000,
+    obat: 5000,
+    alergi: 5000,
+    kesimpulan: 5000,
+    jadwal_kontrol: 500,
+    saran: 5000,
+  };
+  for (const [field, limit] of Object.entries(textLimits)) {
+    if (data[field].length > limit) errors[field] = `Maksimal ${limit.toLocaleString('id-ID')} karakter.`;
+  }
+  if (!['Dokter', 'Laboratorium', 'Tidak perlu'].includes(data.rekomendasi_pemeriksaan)) {
+    errors.rekomendasi_pemeriksaan = 'Pilih rekomendasi pemeriksaan lanjutan.';
+  }
+  for (const [key] of FACE_ASPECTS) {
+    if (data.aspects[key].temuan.length > 1000) {
+      errors[`aspek_${key}_temuan`] = 'Temuan maksimal 1.000 karakter.';
+    }
+  }
+  return errors;
+}
+
+function calculateAge(tanggalLahir) {
+  if (!validDate(tanggalLahir || '')) return '';
+  const birth = new Date(`${tanggalLahir}T00:00:00.000Z`);
+  const today = new Date();
+  let age = today.getUTCFullYear() - birth.getUTCFullYear();
+  const monthDiff = today.getUTCMonth() - birth.getUTCMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getUTCDate() < birth.getUTCDate())) age -= 1;
+  return age >= 0 ? String(age) : '';
 }
 
 async function findCase(id) {
@@ -971,6 +1061,136 @@ app.post('/cases/:id/delete', requireRole(ROLES.ADMIN), async (req, res) => {
   res.redirect('/dashboard');
 });
 
+app.get('/cases/:id/skrining', requireAuth, async (req, res) => {
+  const record = await findCase(req.params.id);
+  if (!record || !canViewCase(req.session.user, record)) {
+    return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Case tidak ditemukan atau Anda tidak memiliki izin melihatnya.' });
+  }
+  if (req.session.user.role === ROLES.OFFICER && record.status === 'draft') {
+    return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Skrining wajah tidak tersedia untuk draft.' });
+  }
+  const [rows] = await pool.execute('SELECT data FROM face_screenings WHERE case_id = ?', [record.id]);
+  let screening = normalizeFaceScreening();
+  if (rows.length) {
+    try {
+      const stored = JSON.parse(rows[0].data);
+      const flatAspects = {};
+      for (const [key] of FACE_ASPECTS) {
+        flatAspects[`aspek_${key}_temuan`] = stored.aspects?.[key]?.temuan || '';
+        flatAspects[`aspek_${key}_status`] = stored.aspects?.[key]?.status || '';
+      }
+      screening = normalizeFaceScreening({ ...stored, ...flatAspects });
+    } catch {
+      screening = normalizeFaceScreening();
+    }
+  }
+  res.render('face-screening', {
+    title: 'Skrining Wajah',
+    record,
+    screening,
+    age: calculateAge(record.tanggal_lahir),
+    errors: {},
+  });
+});
+
+app.post('/cases/:id/skrining', requireRole(ROLES.ADMIN), async (req, res) => {
+  const record = await findCase(req.params.id);
+  if (!record) {
+    return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Case tidak ditemukan.' });
+  }
+  const screening = normalizeFaceScreening(req.body);
+  const errors = validateFaceScreening(screening);
+  if (Object.keys(errors).length) {
+    return res.status(422).render('face-screening', {
+      title: 'Skrining Wajah',
+      record,
+      screening,
+      age: calculateAge(record.tanggal_lahir),
+      errors,
+    });
+  }
+  await pool.execute(
+    `INSERT INTO face_screenings (case_id, data, updated_by)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE data = VALUES(data), updated_by = VALUES(updated_by)`,
+    [record.id, JSON.stringify(screening), req.session.user.id],
+  );
+  flash(req, 'success', 'Laporan skrining wajah berhasil disimpan.');
+  res.redirect(`/cases/${record.id}/skrining`);
+});
+
+app.get('/cases/:id/skrining.pdf', requireRole(ROLES.ADMIN, ROLES.OFFICER), async (req, res) => {
+  const record = await findCase(req.params.id);
+  if (!record || (req.session.user.role === ROLES.OFFICER && record.status === 'draft')) {
+    return res.status(404).render('error', { title: 'Data tidak ditemukan', message: 'Case atau skrining tidak tersedia.' });
+  }
+  const [rows] = await pool.execute('SELECT data FROM face_screenings WHERE case_id = ?', [record.id]);
+  if (!rows.length) {
+    flash(req, 'error', 'Skrining wajah belum disimpan.');
+    return res.redirect(`/cases/${record.id}/skrining`);
+  }
+  let screening;
+  try {
+    screening = JSON.parse(rows[0].data);
+  } catch {
+    return res.status(500).render('error', { title: 'PDF tidak tersedia', message: 'Data skrining tidak dapat dibaca.' });
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="SKR-${String(record.id).padStart(5, '0')}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  const doc = new PDFDocument({ size: 'A4', margin: 40, info: { Title: 'Laporan Pemeriksaan Kesehatan - Skrining Wajah' } });
+  doc.pipe(res);
+  doc.font('Helvetica-Bold').fontSize(16).text('Laporan Pemeriksaan Kesehatan - Skrining Wajah', { align: 'center' });
+  doc.moveDown();
+  doc.font('Helvetica').fontSize(10);
+  doc.text(`No. Pemeriksaan: SKR-${String(record.id).padStart(5, '0')}`);
+  doc.text(`Nama Pasien: ${record.nama_pasien || '-'}`);
+  doc.text(`Usia: ${calculateAge(record.tanggal_lahir) || '-'} tahun`);
+  doc.text(`Nama Pemeriksa: ${screening.nama_pemeriksa || '-'}`);
+  doc.text(`Tanggal Pemeriksaan: ${screening.tanggal_pemeriksaan || '-'}`);
+  doc.text(`Jenis Kelamin: ${screening.jenis_kelamin || '-'}`);
+  doc.text(`Persetujuan Pengambilan Foto: ${screening.persetujuan_foto || '-'}`);
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Identitas Pemeriksaan');
+  doc.font('Helvetica');
+  doc.text(`Metode/alat: ${screening.metode_alat || '-'}`);
+  doc.text(`Kondisi cahaya: ${screening.kondisi_cahaya || '-'}`);
+  doc.text(`Kondisi riasan: ${screening.kondisi_rias || '-'}`);
+  doc.text(`Kondisi kacamata: ${screening.kondisi_kacamata || '-'}`);
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Keluhan dan Riwayat');
+  doc.font('Helvetica');
+  doc.text(`Keluhan utama: ${screening.keluhan_utama || '-'}`);
+  doc.text(`Riwayat penyakit: ${screening.riwayat_penyakit || '-'}`);
+  doc.text(`Obat: ${screening.obat || '-'}`);
+  doc.text(`Alergi: ${screening.alergi || '-'}`);
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Temuan');
+  doc.font('Helvetica');
+  for (const [key, label] of FACE_ASPECTS) {
+    const aspect = screening.aspects?.[key] || {};
+    doc.text(`${label}: ${aspect.temuan || '-'} [${aspect.status || '-'}]`);
+  }
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Kesimpulan');
+  doc.font('Helvetica').text(screening.kesimpulan || '-');
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Rekomendasi');
+  doc.font('Helvetica');
+  doc.text(`Pemeriksaan lanjutan: ${screening.rekomendasi_pemeriksaan || '-'}`);
+  doc.text(`Jadwal kontrol: ${screening.jadwal_kontrol || '-'}`);
+  doc.text(`Saran: ${screening.saran || '-'}`);
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Peringatan');
+  doc.font('Helvetica').text('Segera ke IGD bila wajah mendadak mencong, bicara pelo, lengan atau kaki lemah, bibir kebiruan, atau wajah dan bibir bengkak disertai sesak.');
+  doc.moveDown();
+  doc.text('Catatan: Skrining wajah hanya pemeriksaan awal dan bukan diagnosis. Temuan harus dikonfirmasi oleh tenaga medis melalui pemeriksaan langsung.');
+  doc.moveDown(2);
+  doc.text('Pemeriksa: __________________________');
+  doc.end();
+});
+
 app.get('/cases/:id', requireAuth, async (req, res) => {
   const record = await findCase(req.params.id);
   if (!record || !canViewCase(req.session.user, record)) {
@@ -1094,6 +1314,9 @@ module.exports = {
   app,
   validatePatient,
   validateCareEntry,
+  validateFaceScreening,
+  normalizeFaceScreening,
+  calculateAge,
   validateMitraRegistration,
   validateMitraAccount,
   validateMitraActivity,

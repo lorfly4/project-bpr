@@ -7,6 +7,9 @@
     <% if (user.role === 'admin_deswa' && record.status === 'draft') { %>
       <div class="record-actions"><a class="button button-light" href="/cases/<%= record.id %>/edit">Edit Draft</a><form action="/cases/<%= record.id %>/send" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-primary" type="submit">Kirim ke Petugas BPJS →</button></form><form action="/cases/<%= record.id %>/delete" method="post" onsubmit="return confirm('Hapus draft ini?')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="button button-danger-light" type="submit">Hapus Draft</button></form></div>
     <% } %>
+    <% if (user.role === 'admin_deswa' || (user.role === 'petugas_bpjs' && record.status !== 'draft')) { %>
+      <div class="record-actions"><a class="button button-light" href="/cases/<%= record.id %>/skrining">Skrining Wajah (PDF)</a></div>
+    <% } %>
   </section>
   <section class="panel detail-panel">
     <div class="panel-header"><div><h2>Data Perawatan</h2><p class="muted"><%= user.role === 'petugas_bpjs' && record.status === 'menunggu_bpjs' ? 'Tambahkan satu atau beberapa data perawatan untuk pasien ini.' : 'Riwayat perawatan yang diinput Petugas BPJS.' %></p></div><span class="section-number">02</span></div>

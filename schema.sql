@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS care_entries (
   diagnosa TEXT NULL,
   tindakan TEXT NULL,
   no_bpjs VARCHAR(30) NULL,
-  keterangan_bpjs ENUM('Aktif', 'Meninggal') NULL,
+  keterangan_bpjs ENUM('Aktif', 'Meninggal', 'Non Aktif Di Akhir Bulan') NULL,
   faskes_kelas_1 VARCHAR(200) NULL,
   faskes_kelas_2 VARCHAR(200) NULL,
   alamat_faskes VARCHAR(500) NULL,
@@ -57,6 +57,16 @@ CREATE TABLE IF NOT EXISTS care_entries (
   KEY idx_care_entries_case_id (case_id),
   CONSTRAINT fk_care_entries_case FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE,
   CONSTRAINT fk_care_entries_created_by FOREIGN KEY (created_by) REFERENCES users (id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS face_screenings (
+  case_id BIGINT UNSIGNED NOT NULL,
+  data JSON NOT NULL,
+  updated_by BIGINT UNSIGNED NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (case_id),
+  CONSTRAINT fk_face_screenings_case FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE,
+  CONSTRAINT fk_face_screenings_updated_by FOREIGN KEY (updated_by) REFERENCES users (id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS sessions (

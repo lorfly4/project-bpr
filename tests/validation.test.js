@@ -1,10 +1,17 @@
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret-with-more-than-thirty-two-characters';
+process.env.DB_HOST = process.env.DB_HOST || '127.0.0.1';
+process.env.DB_USER = process.env.DB_USER || 'test';
+process.env.DB_PASSWORD = process.env.DB_PASSWORD || 'test';
+process.env.DB_NAME = process.env.DB_NAME || 'test';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   validatePatient,
   validateCareEntry,
+  validateFaceScreening,
+  normalizeFaceScreening,
+  calculateAge,
   validateMitraRegistration,
   validateMitraAccount,
   validateMitraActivity,
@@ -184,4 +191,40 @@ test('unggahan KTP hanya menerima signature file JPG, PNG, atau PDF', () => {
   assert.equal(identifyKtpFile(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'png');
   assert.equal(identifyKtpFile(Buffer.from('%PDF-1.7')), 'pdf');
   assert.equal(identifyKtpFile(Buffer.from('not a document')), '');
+});
+
+test('skrining wajah mewajibkan identitas pemeriksaan inti', () => {
+  const screening = normalizeFaceScreening({
+    nama_pemeriksa: 'Dr. Contoh',
+    tanggal_pemeriksaan: '2026-12-28',
+    jenis_kelamin: 'Perempuan',
+    persetujuan_foto: 'Ya',
+    rekomendasi_pemeriksaan: 'Dokter',
+  });
+  assert.deepEqual(validateFaceScreening(screening), {});
+  assert.ok(validateFaceScreening(normalizeFaceScreening({})).nama_pemeriksa);
+  assert.ok(validateFaceScreening(normalizeFaceScreening({
+    nama_pemeriksa: 'Pemeriksa',
+    tanggal_pemeriksaan: '2026-02-30',
+    jenis_kelamin: 'Lain',
+    persetujuan_foto: 'Mungkin',
+    rekomendasi_pemeriksaan: 'Tidak ada',
+  })).tanggal_pemeriksaan);
+});
+
+test('normalisasi skrining menyimpan semua aspek wajah secara terpisah', () => {
+  const screening = normalizeFaceScreening({
+    nama_pemeriksa: 'Pemeriksa',
+    tanggal_pemeriksaan: '2026-12-28',
+    jenis_kelamin: 'Laki-laki',
+    persetujuan_foto: 'Tidak',
+    rekomendasi_pemeriksaan: 'Tidak perlu',
+    aspek_mata_temuan: 'Sklera normal',
+    aspek_mata_status: 'Normal',
+    aspek_bibir_kelembapan_status: 'Perlu dicek',
+  });
+  assert.equal(screening.aspects.mata.temuan, 'Sklera normal');
+  assert.equal(screening.aspects.mata.status, 'Normal');
+  assert.equal(screening.aspects.bibir_kelembapan.status, 'Perlu dicek');
+  assert.match(calculateAge('2000-12-28'), /^\d+$/);
 });
